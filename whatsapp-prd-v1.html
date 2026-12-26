@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1440" />
+  <title>CartSee WhatsApp 渠道一期 PRD · 完整交互原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --brand: #4F46E5;
+      --brand-50: #EEF2FF;
+      --brand-600: #4F46E5;
+      --brand-700: #4338CA;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      min-width: 1360px;
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: #F8FAFC;
+      color: #0F172A;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* 评论标注角标（挂载在目标元素 position: relative 右上角，永不随滚动错位） */
+    .prd-anno-host { position: relative !important; }
+    .prd-anno-badge {
+      display: none;
+      position: absolute;
+      top: -9px;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #FBBF24;
+      color: #0F172A;
+      border: 2px solid #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+      cursor: pointer;
+      z-index: 45;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      user-select: none;
+    }
+    .prd-anno-badge:hover { transform: scale(1.12); background: #F59E0B; }
+    .prd-anno-badge.is-active { background: #0F172A; color: #FBBF24; transform: scale(1.12); }
+    body.show-comments .prd-anno-badge { display: block; }
+
+    @keyframes spotPulse {
+      0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); outline: 2px solid #F59E0B; }
+      70%  { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); outline: 2px solid #F59E0B; }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); outline: 2px solid transparent; }
+    }
+    .spot-highlight { animation: spotPulse 2s ease-out; border-radius: 8px; }
+
+    /* WhatsApp 真机预览底纹 */
+    .wa-chat-bg {
+      background-color: #EFEAE2;
+      background-image: radial-gradient(#D6D0C4 0.75px, transparent 0.75px);
+      background-size: 14px 14px;
+    }
+  </style>
+</head>
+<body class="overflow-hidden">
+
+  <!-- ================= 顶部居中评审工具条（html-prototype 标准规范） ================= -->
+  <div id="review-toolbar" class="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2">
+    <span class="h-7 px-3 rounded-md bg-slate-900 text-white text-[11.5px] font-medium flex items-center shadow whitespace-nowrap">
+      WhatsApp 一期 PRD · 一期定稿原型
+    </span>
+
+    <div class="relative" id="spot-dropdown-wrap">
+      <button id="btn-nav-spots" onclick="toggleSpotMenu()" class="h-7 px-2.5 rounded-md text-[11.5px] bg-indigo-600 hover:bg-indigo-700 border border-indigo-600 text-white font-medium shadow-sm flex items-center gap-1">
+        <span>✦ 页面快速导览 (<span id="spot-count">7</span>)</span>
+        <span>▾</span>
+      </button>
+      <div id="spot-menu" class="hidden absolute top-9 left-0 w-[390px] z-[65] bg-white border border-slate-200 rounded-lg shadow-2xl overflow-hidden">
+        <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+          <span class="text-[12px] font-semibold text-slate-900">点击直达本期改动页面（共 5 大模块 7 切面）</span>
+          <span class="text-[10.5px] text-slate-400">支持 ?spot= &amp; ?comments=1</span>
+        </div>
+        <div id="spot-menu-list" class="max-h-[420px] overflow-y-auto divide-y divide-slate-100"></div>
+      </div>
+    </div>
+
+    <button id="btn-toggle-comments" onclick="toggleComments()" class="h-7 px-2.5 rounded-md text-[11.5px] bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm flex items-center gap-1">
+      <span>💬 评论 (<span id="anno-count">16</span>)</span>
+    </button>
+
+    <button id="btn-toggle-panel" onclick="toggleAnnoPanel()" class="hidden h-7 px-2.5 rounded-md text-[11.5px] bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm">
+      全部评论
+    </button>
+  </div>
+
+  <!-- 评论气泡浮层（独立顶层渲染，避免被 overflow:hidden 裁剪） -->
+  <div id="anno-popover" class="hidden fixed z-[70] w-[350px] bg-slate-900 text-white rounded-lg p-3.5 shadow-2xl text-[11.5px] leading-relaxed border border-slate-700">
+    <div class="flex items-start justify-between gap-2 mb-1.5">
+      <div id="anno-pop-title" class="font-semibold text-amber-300 text-[12px]"></div>
+      <button onclick="closePopover()" class="text-slate-400 hover:text-white text-[13px] leading-none px-1">✕</button>
+    </div>
+    <div id="anno-pop-logic" class="text-slate-200"></div>
+  </div>
+
+  <!-- 右侧全部评论滑出面板 -->
+  <aside id="anno-panel" class="hidden fixed top-12 right-4 bottom-4 w-[365px] z-[58] bg-white border border-slate-200 rounded-xl shadow-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+      <div>
+        <div class="text-[13px] font-semibold text-slate-900">PRD 业务逻辑批注（共 <span id="panel-anno-total">16</span> 条）</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">点击任意条目自动切页并高亮对应控件</div>
+      </div>
+      <button onclick="toggleAnnoPanel(false)" class="w-6 h-6 rounded hover:bg-slate-200/70 text-slate-500 text-[13px]">✕</button>
+    </div>
+    <div id="anno-panel-list" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+  </aside>
+
+  <!-- 新建营销活动渠道选择弹窗（可在 Campaign 页唤起演示） -->
+  <div id="modal-channel-picker" class="hidden fixed inset-0 z-[56] bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-[620px] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="text-[15px] font-semibold text-slate-900">选择营销活动渠道</div>
+        <button onclick="toggleChannelModal(false)" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="p-5 grid grid-cols-2 gap-3.5">
+        <div class="p-4 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/40 opacity-80">
+          <div class="text-[13.5px] font-semibold text-slate-800">Email 邮件营销</div>
+          <div class="text-[11.5px] text-slate-500 mt-1">富文本品牌通讯与促销群发</div>
+        </div>
+        <div class="p-4 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/40 opacity-80">
+          <div class="text-[13.5px] font-semibold text-slate-800">SMS 短信营销</div>
+          <div class="text-[11.5px] text-slate-500 mt-1">全球营销短信与彩信触达</div>
+        </div>
+        <div onclick="toggleChannelModal(false); navigateTo('campaign-create')" class="p-4 rounded-lg border-2 border-indigo-600 bg-indigo-50/40 cursor-pointer relative shadow-sm">
+          <span class="absolute top-3 right-3 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500 text-white">本期新增</span>
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-emerald-500 text-white text-[12px] font-bold grid place-items-center">W</span>
+            <div class="text-[13.5px] font-semibold text-indigo-950">WhatsApp 营销活动</div>
+          </div>
+          <div class="text-[11.5px] text-slate-600 mt-1.5 leading-relaxed">圈选 WA 已订阅分群，使用已过审市场营销（Marketing）模板单次或定时批量触达。</div>
+        </div>
+        <div class="p-4 rounded-lg border border-slate-200 bg-slate-50/40 opacity-80">
+          <div class="text-[13.5px] font-semibold text-slate-800">Push 推送（Web / App）</div>
+          <div class="text-[11.5px] text-slate-500 mt-1">浏览器与移动端原生通知推送</div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button onclick="toggleChannelModal(false)" class="h-8 px-3.5 rounded-md border border-slate-200 bg-white text-[12px] text-slate-600">取消</button>
+        <button onclick="toggleChannelModal(false); navigateTo('campaign-create')" class="h-8 px-4 rounded-md bg-indigo-600 text-white text-[12px] font-medium">下一步：创建 WhatsApp 活动</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CartSee 主体外壳 ================= -->
+  <div class="flex h-screen w-screen overflow-hidden">
+    <!-- 左侧一级菜单 Sidebar -->
+    <aside class="w-[216px] shrink-0 bg-white border-r border-slate-200/80 flex flex-col select-none">
+      <div class="h-[60px] flex items-center px-5 border-b border-slate-200/70">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-md bg-gradient-to-br from-indigo-500 to-violet-600 grid place-items-center text-white text-[13px] font-bold shadow-sm">C</div>
+          <div class="text-[15px] font-semibold tracking-tight text-slate-900">Cart<span class="text-indigo-600">°</span>See</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 py-3 px-2.5 flex flex-col gap-0.5 overflow-y-auto"></nav>
+
+      <div class="px-3.5 py-3 border-t border-slate-200/70 bg-slate-50/60">
+        <div class="text-[10.5px] font-medium text-slate-400 uppercase tracking-wider mb-1.5">快速视角切换</div>
+        <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-0.5 rounded-md text-[11px]">
+          <button id="mode-btn-postpaid" onclick="setBillingMode('postpaid')" class="py-1 rounded font-medium bg-white text-slate-900 shadow-sm">KA月结店(澳维)</button>
+          <button id="mode-btn-prepaid" onclick="setBillingMode('prepaid')" class="py-1 rounded text-slate-600 hover:text-slate-900">预充值店($0拦截)</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <div class="flex-1 flex flex-col overflow-hidden bg-slate-50">
+      <!-- 顶部栏 TopBar -->
+      <header class="h-[60px] bg-white border-b border-slate-200/80 flex items-center justify-between px-6 shrink-0">
+        <div class="flex items-center gap-2 max-w-[270px]">
+          <h1 id="topbar-title" class="text-[16px] font-semibold text-slate-900 tracking-tight whitespace-nowrap">营销活动</h1>
+          <span class="text-slate-300">·</span>
+          <span id="topbar-subtitle" class="text-[12px] text-slate-500 truncate">新建群发</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div id="store-badge" class="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-lg border border-slate-200/80 bg-slate-50/70">
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 grid place-items-center text-white text-[10.5px] font-semibold">AW</div>
+            <div class="leading-tight">
+              <div id="store-badge-name" class="text-[11.5px] font-medium text-slate-800">aowei-uk-store (Shopline)</div>
+              <div id="store-badge-sub" class="text-[10px] text-emerald-700 font-medium">entity_id:11 · 月结账单模式（不拦余额）</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 页面滚动容器 -->
+      <main id="main-scroll" class="flex-1 overflow-y-auto p-6">
+        <div id="page-container" class="max-w-[1360px] mx-auto pb-16"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 顶部快速导览点（NAV_SPOTS）与 PRD 业务逻辑批注（ANNOTATIONS）
+    //    （置于 <script> 顶部常量，兼容 html-prototype-edit 与 ?comments=1 截图）
+    // =========================================================================
+    const NAV_SPOTS = [
+      { key: 'campaign-create', n: 1, label: '营销活动 · 创建 WhatsApp 群发（分群试算·US合规提示·预估费用）', route: 'campaign-create', anchor: '#camp-wizard-root' },
+      { key: 'campaign-report', n: 2, label: '营销活动 · WhatsApp 详情报表（已读率Tooltip·131049失败禁重试）', route: 'campaign-report', anchor: '#camp-report-root' },
+      { key: 'wa-settings',     n: 3, label: 'WhatsApp 设置 · 易诺授权 + 独立智能发送 + 对齐 Klaviyo 归因', route: 'wa-settings',     anchor: '#set-attribution-card' },
+      { key: 'wa-tpl-editor',   n: 4, label: 'WA 模板编辑器 · 新增 Utility 交易类 + 订单物流变量 + 4类按钮', route: 'wa-templates',    sub: 'editor', anchor: '#tpl-editor-card' },
+      { key: 'wa-tpl-list',     n: 5, label: 'WA 模板列表 · 类别筛选 + Meta 强制改判分类警示 + 引用保护', route: 'wa-templates',    sub: 'list',   anchor: '#tpl-list-card' },
+      { key: 'wa-flow',         n: 6, label: '营销流程 Flow · 开放订单/物流触发器 + Utility 排除归因隔离', route: 'wa-flow',         anchor: '#flow-drawer-card' },
+      { key: 'wa-consent-bill', n: 7, label: '订阅采集/CSV导入/分群字典 & 财务月结账单（t_bill 双收费模式）', route: 'wa-consent-bill', anchor: '#bill-admin-card' }
+    ];
+
+    const ANNOTATIONS = [
+      // 模块 1：Campaign 创建
+      { id: 1, page: 'campaign-create', anchor: '#camp-audience-card', title: '受众过滤口径与国家×分类预估费用',
+        logic: '对齐 PRD 3.2.6 & Q1：Campaign 强制仅向 whats_app_subscribe_status == 1（已订阅）且手机号符合 E.164 的联系人下发。预估费用按有效受众国家区号（精确区分 +1 US 与 +1 CA）× MARKETING 单价（优先读 t_company_charge 协议价，未命中读 t_whatsapp_area_fee）实时试算；实际扣费仅发生在 delivered 回执到达时。' },
+      { id: 2, page: 'campaign-create', anchor: '#camp-template-picker', title: 'Campaign 仅开放已过审 MARKETING 模板',
+        logic: '对齐 PRD 3.2.6 & Q2：Campaign 模板下拉框严格过滤 status=approved 且 category=MARKETING，不开放 UTILITY 交易类模板（防止无订单变量上下文错配及促销滥用导致 WABA 封号）。模板内所有追踪链接调用 cartsee-sms-channel（sendType=WhatsApp, type=2）生成每收件人独立短链并拼装 UTM。' },
+      { id: 3, page: 'campaign-create', anchor: '#camp-us-banner', title: '美国（+1 US）号码路线 A：强提示 + 透传不硬拦',
+        logic: '对齐 PRD 3.2.6 & Klaviyo 标杆：系统底层不静默硬拦 +1 US 号码；在选择 MARKETING 模板时展示常驻黄色合规横幅并动态提示当前受众中检出的美国号码数，引导运营通过排除分群剔除美国客群（加拿大 +1 号码正常可发）。' },
+      { id: 4, page: 'campaign-create', anchor: '#camp-submit-bar', title: '双收费模式发前余额校验分流',
+        logic: '对齐 PRD 3.2.7 & Q4：仅对「预充值模式店铺」在提交发送/定时触发时校验 t_company_account.remaining_balance > 0（不足则拦截并提示充值，可在左下角切换体验）；对澳维（entity_id=11）、依卡瑞（entity_id=44）等走 t_bill 月结的 KA 店铺跳过余额拦截，保障余额为 0 时畅通发信。' },
+
+      // 模块 2：Campaign 报表
+      { id: 5, page: 'campaign-report', anchor: '#rep-kpi-read', title: '全站统一「已读数/已读率」文案与隐私 Tooltip',
+        logic: '对齐 PRD 4.3.2 & 4.3.3：清理老代码残留的“打开率”，统一命名为「已读数 / 已读率」（分母为送达数）。悬浮 Tooltip 说明：买家在 WhatsApp 隐私设置中关闭蓝双勾已读回执时不会上报 305 事件，因此点击短链（303）时可能出现「点击数 > 已读数」的正常现象。' },
+      { id: 6, page: 'campaign-report', anchor: '#rep-fail-table', title: 'Meta 131049 不扣费、禁 24h 自动重试与可读化',
+        logic: '对齐 PRD 3.2.1 & 3.2.6：收到 Meta 131049（美国号码营销禁令/生态频控）或 131026 等 retryable=false 错误码时：① 未达 delivered 故计费 $0.00；② 严禁进入 24h 失败重发队列避免反复撞墙降质；③ 明细表转译为中文可读原因。' },
+
+      // 模块 3：WhatsApp 设置
+      { id: 7, page: 'wa-settings', anchor: '#set-auth-card', title: '易诺租户映射与 Meta 嵌入式注册（Embedded Signup）',
+        logic: '对齐 PRD 3.2.1 & 3.2.2：1 个 CartSee 店铺（company_id）自动映射创建 1 个易诺租户（yino_tenant_id）。前端拿易诺 app_id/config_id 调 FB.login（需易诺将 test3.app.cartsee.com 及生产域名加入 Meta JS SDK 白名单），企业账号信息独立读 WABA 表，多号码或无号码均不报错。' },
+      { id: 8, page: 'wa-settings', anchor: '#set-smart-card', title: '独立智能发送间隔（t_company.whatsapp_interval）',
+        logic: '对齐 PRD 3.2.2：彻底修复老一期错读 emailInterval 的缺陷，在 t_company 新增 whatsapp_interval（整数 1～720 小时，默认 16 小时）。仅对开启智能发送的营销消息按国际手机号去重频控，UTILITY 交易通知默认不受智能发送限制。' },
+      { id: 9, page: 'wa-settings', anchor: '#set-attribution-card', title: '完全对齐 Klaviyo 的独立订单归因配置',
+        logic: '对齐 PRD 3.2.2 & 4.3.1（Q5 定稿）：独立于老 Email/SMS 归因设置，存入 t_company 并同步 ods_t_company：① Click 有效点击归因默认开启、默认 5 天（1～30 天）；② Read 已读归因可开关、开启时默认 12 小时（1～72 小时）；③ Delivered 不归因；④ UTILITY 消息底层固定排除订单归因；⑤ 跨渠道 Last-Touch 接入大数据 MaxCompute 30 分钟归因批次，同步解禁 DashboardV2/V3 首页 WA GMV。' },
+
+      // 模块 4：WA 模板管理
+      { id: 10, page: 'wa-templates', anchor: '#tpl-category-box', title: '新增 UTILITY 交易类模板与默认禁自动改分类',
+        logic: '对齐 PRD 3.2.4：新增 UTILITY（交易通知）分类，提交易诺/Meta 时默认固定 allow_category_change = false（防止被静默改为高价 Marketing）。语言下拉读取初始化后的 t_whatsapp_language 全量字典；图片页眉上传自动换取通道 media_id。' },
+      { id: 11, page: 'wa-templates', anchor: '#tpl-var-btns-box', title: '订单/物流变量分组扩展与 4 类标准按钮',
+        logic: '对齐 PRD 3.2.4：补齐 orderName、orderTotalPrice、orderStatusUrl、trackingCompany、trackingNumber、trackingUrl 等订单物流变量（按出现顺序转为 {{1}} {{2}} 位置参数并必填示例值）；操作按钮扩齐 URL（≤2）、PHONE_NUMBER（≤1）、QUICK_REPLY（≤3）、COPY_CODE（≤1，仅 Marketing 可用防拒审）。' },
+      { id: 12, page: 'wa-templates', anchor: '#tpl-list-card', title: 'Meta 强制重分类自动降级保护与引用防删',
+        logic: '对齐 PRD 3.2.4：若回调/轮询发现 UTILITY 模板被 Meta 强制改判为 MARKETING，列表标橙红警示，且绑定该模板的运行中 Flow 节点自动取消交易豁免、立即切回按 MARKETING（WA订阅==1）拦截。正被运行中 Flow 或待发 Campaign 引用的模板禁止删除。' },
+
+      // 模块 5：Flow 自动化流程
+      { id: 13, page: 'wa-flow', anchor: '#flow-trigger-card', title: '开放全平台订单与物流触发事件白名单',
+        logic: '对齐 PRD 3.2.5：解除老一期仅限浏览/加购/结账的白名单限制，对 Shopify / Shopline / Shoplazza / WooCommerce / OpenAPI / OEMSAAS 全面放开 Placed Order、Order Paid、Fulfilled / Partially Fulfilled、Order Delivered、Cancelled / Refunded 触发器下的「发送 WhatsApp」节点，并做触发器与订单变量上下文匹配防呆校验。' },
+      { id: 14, page: 'wa-flow', anchor: '#flow-drawer-card', title: 'Flow 按发送时模板分类差异化拦截 & 写入时打标',
+        logic: '对齐 PRD 3.2.5 & 4.2：UTILITY 节点仅拦截 whats_app_subscribe_status == 2（已退订），允许 0（未订阅）买家接收订单/发货履约通知，且默认关闭智能发送；MARKETING 节点强制要求 == 1。发送瞬间将 template_category 快照写入 t_contact_whatsapp 与大数据事件（写入时打标），确保后续分类变更不污染历史归因与历史账单；移除 OdsRealtimeEventInfoMapper.xml 中 channel2 != 2 屏蔽。' },
+
+      // 模块 6：订阅采集 & 财务双模式账单
+      { id: 15, page: 'wa-consent-bill', anchor: '#consent-sources-card', title: '切断 SMS→WA 同步、4 条合规来源与 STOP 最高优先级',
+        logic: '对齐 PRD 3.2.3 & Q1：删除 ContactService 中把 sms_subscribe_status 复制给 WA 的代码；仅认 ① Shopify whatsAppMarketingConsent 双向同步、② CartSee 订阅工具勾选、③ CSV/OpenAPI 导入、④ STOP/START 入站交互。一旦为 2（已退订），任何日常订单/客户同步严禁覆盖回 1 或 0；恢复 ES cartsee_contact.whatsapp_subscribe_status 同步与分群字典。' },
+      { id: 16, page: 'wa-consent-bill', anchor: '#bill-admin-card', title: 'delivered 幂等计费与预充值 + KA 月结 t_bill 双闭环',
+        logic: '对齐 PRD 3.2.7 & Q4：仅收到 delivered（或先到 read）时通过 t_contact_whatsapp.charged CAS(0->1) 幂等计费 1 次并写 t_account_consume_record。月结 KA（如澳维/依卡瑞）在 t_company_entity 配 whatsapp_currency_type，按日聚合入 t_bill_company_summary(_day) 新增的 whatsapp_count/whatsapp_fee 字段，每月 2 日按 BillBizType.WhatsApp 自动出 t_bill 账单并支持 Excel / Invoice 导出。' }
+    ];
+
+    // =========================================================================
+    // 2. 全局交互状态（State）
+    // =========================================================================
+    const state = {
+      route: 'campaign-create',
+      billingMode: 'postpaid', // 'postpaid' (KA月结-澳维) | 'prepaid' (预充值-$0余额拦截演示)
+      commentsOn: new URLSearchParams(window.location.search).get('comments') === '1',
+      panelOpen: false,
+      activeAnnoId: null,
+
+      // Campaign 创建页交互状态
+      campName: '2026黑五返场_英澳欧VIP专享召回',
+      campExcludeUs: false,
+      campSmartSend: true,
+      campTplKey: 'bfcm_vip',
+      campScheduleType: 'now', // 'now' | 'later'
+
+      // Campaign 报表页明细 Tab
+      reportTab: 'failed', // 'failed' | 'delivered' | 'orders' | 'filtered'
+
+      // WhatsApp 设置页状态
+      waAuthPreview: 'normal', // 'normal' | 'restricted'
+      smartHours: 16,
+      clickDays: 5,
+      readAttrOpen: true,
+      readHours: 12,
+
+      // WA 模板页状态
+      tplSubTab: 'editor', // 'editor' | 'list'
+      tplCategory: 'UTILITY', // 'UTILITY' | 'MARKETING'
+      tplDeleteAlert: false,
+
+      // Flow 页状态
+      flowScene: 'utility_order', // 'utility_order' | 'mismatch_err'
+
+      // 订阅与账单页状态
+      billSubTab: 'tbill' // 'tbill' | 'ratecard'
+    };
+
+    const CAMP_TEMPLATES = {
+      bfcm_vip: {
+        id: 'tpl_90218',
+        name: 'bfcm_vip_comeback_en',
+        lang: 'English (en_US)',
+        headerImg: 'BLACK FRIDAY VIP · EXTRA 20% OFF',
+        body: 'Hi {{1}}, your VIP early-access deal at Aowei Living is live! Use your exclusive code below before midnight to save 20% on your wishlist: {{2}}',
+        sampleBody: 'Hi Emma, your VIP early-access deal at Aowei Living is live! Use your exclusive code below before midnight to save 20% on your wishlist: https://csee.io/w/8xK2pQ',
+        footer: 'Reply STOP to unsubscribe',
+        buttons: [
+          { type: 'URL', text: 'Shop VIP Collection ↗' },
+          { type: 'COPY_CODE', text: 'Copy Code: VIP20' }
+        ]
+      },
+      abandoned_winback: {
+        id: 'tpl_90245',
+        name: 'winter_new_arrival_uk',
+        lang: 'English (en_GB)',
+        headerImg: 'WINTER NEW ARRIVALS · FREE UK DELIVERY',
+        body: 'Hello {{1}}, our 2026 Winter Cashmere Edit just landed! Tap {{2}} to explore new arrivals with free express shipping.',
+        sampleBody: 'Hello Emma, our 2026 Winter Cashmere Edit just landed! Tap https://csee.io/w/3mN9vR to explore new arrivals with free express shipping.',
+        footer: 'Reply STOP to opt out',
+        buttons: [
+          { type: 'URL', text: 'Explore New Arrivals ↗' },
+          { type: 'QUICK_REPLY', text: 'Stop promotions' }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. 导航与外壳渲染
+    // =========================================================================
+    const SIDEBAR_ITEMS = [
+      { key: 'campaign-create', label: '营销活动', subRoutes: ['campaign-create', 'campaign-report'], icon: 'M4 6h16M4 12h16M4 18h10' },
+      { key: 'wa-flow',         label: '营销流程', subRoutes: ['wa-flow'], icon: 'M6 5h12M6 12h12M6 19h8' },
+      { key: 'wa-templates',    label: 'WA 模板',  subRoutes: ['wa-templates'], badge: '扩展', icon: 'M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z' },
+      { key: 'wa-settings',     label: '设置',     subRoutes: ['wa-settings'], icon: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z' },
+      { key: 'wa-consent-bill', label: '订阅 & 账单后台', subRoutes: ['wa-consent-bill'], badge: '双模式', icon: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z' }
+    ];
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      nav.innerHTML = SIDEBAR_ITEMS.map(it => {
+        const active = it.subRoutes.includes(state.route);
+        return `
+          <button onclick="navigateTo('${it.key}')" class="relative flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] whitespace-nowrap transition-all ${active ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}">
+            <span class="flex items-center gap-2">
+              ${active ? '<span class="absolute left-0 w-[3px] h-5 bg-indigo-600 rounded-r-full"></span>' : ''}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${it.icon}"/></svg>
+              <span>${it.label}</span>
+            </span>
+            ${it.badge ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'}">${it.badge}</span>` : ''}
+          </button>
+        `;
+      }).join('') + `
+        <div class="mt-3 pt-3 border-t border-slate-100 px-3">
+          <div class="text-[10.5px] font-medium text-slate-400 mb-1.5">营销活动子视图直达</div>
+          <button onclick="navigateTo('campaign-create')" class="w-full text-left py-1.5 px-2 rounded text-[12px] ${state.route === 'campaign-create' ? 'text-indigo-700 bg-indigo-50/70 font-medium' : 'text-slate-500 hover:bg-slate-50'}">↳ 创建 WhatsApp 活动</button>
+          <button onclick="navigateTo('campaign-report')" class="w-full text-left py-1.5 px-2 rounded text-[12px] ${state.route === 'campaign-report' ? 'text-indigo-700 bg-indigo-50/70 font-medium' : 'text-slate-500 hover:bg-slate-50'}">↳ WhatsApp 活动详情报表</button>
+        </div>
+      `;
+
+      // 更新店铺收费模式顶栏徽标
+      const postpaidBtn = document.getElementById('mode-btn-postpaid');
+      const prepaidBtn = document.getElementById('mode-btn-prepaid');
+      const storeName = document.getElementById('store-badge-name');
+      const storeSub = document.getElementById('store-badge-sub');
+      if (state.billingMode === 'postpaid') {
+        postpaidBtn.className = 'py-1 rounded font-medium bg-white text-slate-900 shadow-sm';
+        prepaidBtn.className = 'py-1 rounded text-slate-600 hover:text-slate-900';
+        storeName.textContent = 'aowei-uk-store (Shopline)';
+        storeSub.textContent = 'entity_id:11 · 月结账单模式（余额 $0 不拦截）';
+        storeSub.className = 'text-[10px] text-emerald-700 font-medium';
+      } else {
+        prepaidBtn.className = 'py-1 rounded font-medium bg-white text-rose-700 shadow-sm';
+        postpaidBtn.className = 'py-1 rounded text-slate-600 hover:text-slate-900';
+        storeName.textContent = 'glowbeauty-shopify (Shopify)';
+        storeSub.textContent = '预充值余额模式 · 当前余额 $0.00（触发发前拦截）';
+        storeSub.className = 'text-[10px] text-rose-600 font-medium';
+      }
+    }
+
+    function setBillingMode(mode) {
+      state.billingMode = mode;
+      renderAll();
+    }
+
+    function navigateTo(route, opts = {}) {
+      state.route = route;
+      if (opts.sub && route === 'wa-templates') {
+        state.tplSubTab = opts.sub;
+      }
+      closePopover();
+      renderAll();
+      document.getElementById('main-scroll').scrollTop = 0;
+    }
+
+    // =========================================================================
+    // 4. 各模块页面模板渲染
+    // =========================================================================
+
+    // ----------------- 页面 1：创建 WhatsApp Campaign（3.2.6） -----------------
+    function renderCampaignCreate() {
+      document.getElementById('topbar-title').textContent = '营销活动';
+      document.getElementById('topbar-subtitle').textContent = '新建 WhatsApp 营销活动（单次 / 定时批量群发）';
+
+      const tpl = CAMP_TEMPLATES[state.campTplKey] || CAMP_TEMPLATES.bfcm_vip;
+      const usCount = state.campExcludeUs ? 0 : 1420;
+      const validSubCount = state.campExcludeUs ? 8430 : 9850;
+      const estCost = state.campExcludeUs ? '531.09' : '619.85';
+      const isPrepaidBlocked = state.billingMode === 'prepaid';
+
+      return `
+        <div id="camp-wizard-root" class="space-y-4">
+          <!-- 顶部面包屑与视图切换提示 -->
+          <div class="flex items-center justify-between bg-white px-5 py-3.5 rounded-xl border border-slate-200/80 shadow-sm">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[12px] font-semibold">WhatsApp 营销活动 · NEW</span>
+              <div class="flex items-center gap-2 text-[12.5px] text-slate-600">
+                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] grid place-items-center font-semibold">1</span>
+                <span class="font-medium text-slate-900">受众与预估费用</span>
+                <span class="text-slate-300">→</span>
+                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] grid place-items-center font-semibold">2</span>
+                <span class="font-medium text-slate-900">发件人与营销模板</span>
+                <span class="text-slate-300">→</span>
+                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] grid place-items-center font-semibold">3</span>
+                <span class="font-medium text-slate-900">发送排期与余额校验</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleChannelModal(true)" class="h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12px] font-medium">
+                预览「新建渠道选择」弹窗
+              </button>
+              <button onclick="navigateTo('campaign-report')" class="h-8 px-3 rounded-md border border-indigo-200 bg-indigo-50/60 text-indigo-700 hover:bg-indigo-100 text-[12px] font-medium">
+                查看发送完成后的活动报表 →
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 gap-5 items-start">
+            <!-- 左侧 8 列：三步配置表单 -->
+            <div class="col-span-8 space-y-4">
+
+              <!-- Step 1: 活动信息与受众试算 -->
+              <section id="camp-audience-card" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">步骤 1</span>
+                    <h2 class="text-[14.5px] font-semibold text-slate-900">活动基本信息与受众圈选</h2>
+                  </div>
+                  <span class="text-[11.5px] text-slate-500">仅向 <code class="px-1 py-0.5 bg-slate-100 rounded text-emerald-700 font-semibold">WA订阅状态 = 已订阅(1)</code> 的有效手机号下发</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">活动名称 <span class="text-rose-500">*</span></label>
+                    <input type="text" value="${state.campName}" oninput="state.campName=this.value" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] focus:outline-none focus:border-indigo-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">智能发送频控（Smart Sending）</label>
+                    <div class="h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/60 flex items-center justify-between">
+                      <span class="text-[12px] text-slate-700">跳过近 <strong>${state.smartHours} 小时</strong> 内收过本店营销 WA 的号码</span>
+                      <input type="checkbox" ${state.campSmartSend ? 'checked' : ''} onchange="state.campSmartSend=this.checked; renderAll()" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">包含用户群（Include Segments） <span class="text-rose-500">*</span></label>
+                    <div class="min-h-[42px] p-2 rounded-lg border border-slate-200 flex flex-wrap gap-1.5 items-center bg-white">
+                      <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11.5px] font-medium">近90天高意向加购未购人群 (11,240人) ×</span>
+                      <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11.5px] font-medium">历史VIP复购订阅客户 (3,860人) ×</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1 flex items-center justify-between">
+                      <span>排除用户群（Exclude Segments）</span>
+                      <button onclick="state.campExcludeUs=!state.campExcludeUs; renderAll()" class="text-[11px] text-indigo-600 hover:underline font-medium">
+                        ${state.campExcludeUs ? '取消排除美国客户（恢复对比）' : '＋ 一键加入「美国(+1 US)号码人群」'}
+                      </button>
+                    </label>
+                    <div class="min-h-[42px] p-2 rounded-lg border border-slate-200 flex flex-wrap gap-1.5 items-center bg-white">
+                      <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11.5px]">近7天已下单买家 (690人) ×</span>
+                      ${state.campExcludeUs ? '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 text-[11.5px] font-medium">国家等于美国 (+1 US 客户 · 1,420人) ×</span>' : '<span class="text-[11.5px] text-slate-400">未排除美国分群（点击右上角可体验剔除效果）</span>'}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 受众过滤与预估费用实时试算条 -->
+                <div class="rounded-lg bg-slate-50 border border-slate-200/90 p-3.5 grid grid-cols-4 gap-3 tabular-nums">
+                  <div>
+                    <div class="text-[11px] text-slate-500">分群去重总人数</div>
+                    <div class="text-[16px] font-bold text-slate-800 mt-0.5">13,620</div>
+                    <div class="text-[10.5px] text-slate-400">并集减排除分群后</div>
+                  </div>
+                  <div>
+                    <div class="text-[11px] text-slate-500">订阅与频控预过滤</div>
+                    <div class="text-[16px] font-bold text-amber-600 mt-0.5">- ${state.campExcludeUs ? '5,190' : '3,770'}</div>
+                    <div class="text-[10.5px] text-slate-400">剔除未订阅(0)/已退订(2)/无号码</div>
+                  </div>
+                  <div>
+                    <div class="text-[11px] text-slate-500">预计有效下发人数</div>
+                    <div class="text-[16px] font-bold text-indigo-700 mt-0.5">${validSubCount.toLocaleString()} 人</div>
+                    <div class="text-[10.5px] text-slate-500">UK 54% · AU 23% · CA 9% ${state.campExcludeUs ? '' : '· <span class="text-amber-700 font-medium">US 14%</span>'}</div>
+                  </div>
+                  <div class="border-l border-slate-200 pl-3">
+                    <div class="text-[11px] text-slate-500">预估最高消费（Marketing 价）</div>
+                    <div class="text-[16px] font-bold text-emerald-700 mt-0.5">$${estCost} <span class="text-[11px] font-normal text-slate-500">USD</span></div>
+                    <div class="text-[10.5px] text-emerald-700">实际仅按成功送达(delivered)扣费</div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Step 2: 发件人、营销模板与美国号码合规提示 -->
+              <section id="camp-template-picker" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">步骤 2</span>
+                    <h2 class="text-[14.5px] font-semibold text-slate-900">发件号码、营销模板与短链 UTM 追踪</h2>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">Campaign 仅开放「已通过 · 市场营销(MARKETING)」模板</span>
+                </div>
+
+                <!-- 美国 (+1 US) 合规强提示横幅（路线 A） -->
+                <div id="camp-us-banner" class="rounded-lg border border-amber-300 bg-amber-50/90 p-3.5 flex items-start gap-3">
+                  <div class="w-5 h-5 rounded-full bg-amber-400 text-slate-900 font-bold text-[12px] grid place-items-center shrink-0 mt-0.5">!</div>
+                  <div class="text-[12px] leading-relaxed text-amber-950 flex-1">
+                    <div class="font-semibold">Meta 政策合规提示（美国 +1 US 号码营销限制 · 路线 A 透传不硬拦）</div>
+                    <div class="text-amber-900/90 mt-0.5">
+                      受 Meta 官方政策限制，<strong>美国（+1 US）手机号暂不支持接收市场营销（Marketing）模板消息</strong>（加拿大 +1 号码不受影响）。建议在上方「排除用户群」中剔除美国客户，或通过自动化 Flow 向美国客户发送交易通知（Utility）。
+                      ${usCount > 0
+                        ? `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-200/80 text-amber-950 font-semibold">当前圈选受众中检出约 ${usCount.toLocaleString()} 个美国号码，若继续下发预计返回 131049 未送达（系统不扣费、且禁止 24h 自动重试）。</span>`
+                        : `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">✓ 当前受众已排除美国（+1 US）客户。</span>`}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">发送 WhatsApp 号码（Sender） <span class="text-rose-500">*</span></label>
+                    <select class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                      <option>+44 7700 900412 · Aowei Official (状态: 正常 · 质量: 绿 · 限额 100K/天)</option>
+                      <option>+1 647-555-0198 · Aowei North America (状态: 正常 · 质量: 绿 · 限额 10K/天)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">选择已过审市场营销模板 <span class="text-rose-500">*</span></label>
+                    <select onchange="state.campTplKey=this.value; renderAll()" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                      <option value="bfcm_vip" ${state.campTplKey === 'bfcm_vip' ? 'selected' : ''}>bfcm_vip_comeback_en (MARKETING · en_US · 已通过)</option>
+                      <option value="abandoned_winback" ${state.campTplKey === 'abandoned_winback' ? 'selected' : ''}>winter_new_arrival_uk (MARKETING · en_GB · 已通过)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 变量映射与每人独立短链 UTM -->
+                <div class="rounded-lg border border-slate-200 p-3.5 space-y-3 bg-slate-50/40">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[12px] font-semibold text-slate-800">模板变量与每人专属追踪短链（UTM）</span>
+                    <span class="text-[11px] text-indigo-600 font-medium">✓ 已启用单条渲染独立短链（点击事件 303 自动关联活动归因）</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-3 text-[12px]">
+                    <div class="bg-white p-2.5 rounded border border-slate-200">
+                      <div class="text-[11px] text-slate-400">位置参数 {{1}} · 联系人属性</div>
+                      <div class="font-medium text-slate-800 mt-0.5">First Name（为空兜底: Customer）</div>
+                    </div>
+                    <div class="bg-white p-2.5 rounded border border-slate-200 col-span-2">
+                      <div class="text-[11px] text-slate-400">位置参数 {{2}} &amp; URL 按钮 · 自动转每人专属短链</div>
+                      <div class="font-medium text-slate-800 mt-0.5 truncate">https://aowei-uk.com/collections/vip-bfcm <span class="text-indigo-600">→ https://csee.io/w/{unique_code}</span></div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-3 pt-1">
+                    <div>
+                      <label class="text-[11px] text-slate-500">utm_source</label>
+                      <input value="cartsee" class="w-full h-8 px-2.5 mt-0.5 rounded border border-slate-200 text-[12px] bg-white" />
+                    </div>
+                    <div>
+                      <label class="text-[11px] text-slate-500">utm_medium</label>
+                      <input value="whatsapp" class="w-full h-8 px-2.5 mt-0.5 rounded border border-slate-200 text-[12px] bg-white" />
+                    </div>
+                    <div>
+                      <label class="text-[11px] text-slate-500">utm_campaign</label>
+                      <input value="bfcm_vip_comeback_202612" class="w-full h-8 px-2.5 mt-0.5 rounded border border-slate-200 text-[12px] bg-white" />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Step 3: 发送时间与双模式余额校验栏 -->
+              <section id="camp-submit-bar" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">步骤 3</span>
+                    <h2 class="text-[14.5px] font-semibold text-slate-900">发送时间排期与账户结算校验</h2>
+                  </div>
+                  <span class="text-[11.5px] text-slate-500">发送前瞬间二次实时校验最新订阅状态，中途回复 STOP 自动拦截</span>
+                </div>
+
+                <div class="flex items-center gap-4">
+                  <label onclick="state.campScheduleType='now'; renderAll()" class="flex-1 p-3 rounded-lg border cursor-pointer ${state.campScheduleType === 'now' ? 'border-indigo-600 bg-indigo-50/40' : 'border-slate-200'}">
+                    <div class="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+                      <input type="radio" name="sched" ${state.campScheduleType === 'now' ? 'checked' : ''} class="accent-indigo-600" />
+                      <span>立即批量发送</span>
+                    </div>
+                    <div class="text-[11.5px] text-slate-500 mt-1 pl-5">提交后立即进入通道队列，按 WABA 速率平滑下发</div>
+                  </label>
+                  <label onclick="state.campScheduleType='later'; renderAll()" class="flex-1 p-3 rounded-lg border cursor-pointer ${state.campScheduleType === 'later' ? 'border-indigo-600 bg-indigo-50/40' : 'border-slate-200'}">
+                    <div class="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+                      <input type="radio" name="sched" ${state.campScheduleType === 'later' ? 'checked' : ''} class="accent-indigo-600" />
+                      <span>定时发送（按店铺时区 Europe/London）</span>
+                    </div>
+                    <div class="text-[11.5px] text-slate-500 mt-1 pl-5">2026-12-27 10:00:00 (UTC+0) · 未发前支持取消定时</div>
+                  </label>
+                </div>
+
+                ${isPrepaidBlocked ? `
+                  <div class="rounded-lg border border-rose-300 bg-rose-50 p-3.5 flex items-center justify-between">
+                    <div class="text-[12px] text-rose-900">
+                      <span class="font-semibold">⛔ 预充值账户余额不足拦截（仅预充值模式店铺生效）：</span>
+                      当前店铺 <code class="px-1 bg-rose-100 rounded">t_company_account.remaining_balance = $0.00</code>，预估消费 $${estCost}，请先充值后再启动发送。（点击左下角可切回「KA月结店」对比放行态）
+                    </div>
+                    <button class="h-8 px-3 rounded-md bg-rose-600 text-white text-[12px] font-medium shrink-0 ml-3">去充值</button>
+                  </div>
+                ` : `
+                  <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 flex items-center justify-between text-[12px] text-emerald-900">
+                    <div>
+                      <span class="font-semibold">✓ KA 月结后付费账单店铺（entity_id=11 澳维）：</span>
+                      不校验、不拦截预充值余额（<code class="px-1 bg-emerald-100 rounded">remaining_balance</code>），消息成功送达（delivered）后自动计入 <code class="px-1 bg-emerald-100 rounded">t_bill</code> 月度 WhatsApp 账单。
+                    </div>
+                  </div>
+                `}
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                  <button class="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[12.5px] text-slate-700 hover:bg-slate-50">保存草稿</button>
+                  <button ${isPrepaidBlocked ? 'disabled' : 'onclick="navigateTo(\'campaign-report\')"'} class="h-9 px-5 rounded-lg text-[12.5px] font-medium text-white shadow-sm ${isPrepaidBlocked ? 'bg-slate-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}">
+                    ${state.campScheduleType === 'now' ? '确认并立即发送' : '确认并开启定时发送'}
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- 右侧 4 列：WhatsApp 真机预览 + 国家计费拆解 -->
+            <div class="col-span-4 space-y-4 sticky top-4">
+              <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[13px] font-semibold text-slate-900">WhatsApp 终端实时预览</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">${tpl.lang}</span>
+                </div>
+
+                <!-- 手机屏幕框 -->
+                <div class="rounded-2xl overflow-hidden border-[5px] border-slate-800 shadow-lg">
+                  <div class="bg-[#075E54] text-white px-3.5 py-2.5 flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full bg-emerald-200 text-emerald-950 font-bold text-[12px] grid place-items-center">AW</div>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[12.5px] font-semibold flex items-center gap-1">Aowei Official <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 text-slate-900 text-[9px] inline-grid place-items-center font-bold">✓</span></div>
+                      <div class="text-[10px] text-emerald-100">Business Account · +44 7700 900412</div>
+                    </div>
+                  </div>
+                  <div class="wa-chat-bg p-3.5 min-h-[300px] flex flex-col justify-end">
+                    <div class="bg-white rounded-lg shadow-sm overflow-hidden max-w-[94%]">
+                      <div class="h-28 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-3 flex flex-col justify-center items-center text-center">
+                        <span class="text-[9.5px] tracking-widest uppercase text-amber-300 font-semibold">Header Media · media_id 已关联</span>
+                        <div class="text-[13px] font-bold mt-1">${tpl.headerImg}</div>
+                      </div>
+                      <div class="p-2.5 text-[12px] text-slate-800 leading-relaxed whitespace-pre-line">${tpl.sampleBody}</div>
+                      <div class="px-2.5 pb-2 flex items-center justify-between text-[10.5px] text-slate-400">
+                        <span>${tpl.footer}</span>
+                        <span>10:02 ✓✓</span>
+                      </div>
+                      <div class="border-t border-slate-100 divide-y divide-slate-100">
+                        ${tpl.buttons.map(b => `
+                          <div class="py-2 text-center text-[12px] font-medium text-[#00A5F4] hover:bg-slate-50">
+                            ${b.type === 'COPY_CODE' ? '📋 ' : (b.type === 'URL' ? '🔗 ' : '↩ ')}${b.text}
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 预估国家×Marketing单价拆解小卡 -->
+              <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm text-[12px] space-y-2">
+                <div class="font-semibold text-slate-900 flex items-center justify-between">
+                  <span>受众国家 × Marketing 协议单价试算</span>
+                  <span class="text-[10.5px] text-indigo-600 font-normal">读 t_company_charge</span>
+                </div>
+                <div class="divide-y divide-slate-100 tabular-nums text-[11.5px]">
+                  <div class="py-1.5 flex justify-between"><span class="text-slate-600">🇬🇧 英国 (+44) · 5,320 人</span><span class="font-medium">$0.0620 → $329.84</span></div>
+                  <div class="py-1.5 flex justify-between"><span class="text-slate-600">🇦🇺 澳大利亚 (+61) · 2,240 人</span><span class="font-medium">$0.0680 → $152.32</span></div>
+                  <div class="py-1.5 flex justify-between"><span class="text-slate-600">🇨🇦 加拿大 (+1 CA) · 870 人</span><span class="font-medium">$0.0562 → $48.93</span></div>
+                  ${!state.campExcludeUs ? `<div class="py-1.5 flex justify-between text-amber-700"><span>🇺🇸 美国 (+1 US) · 1,420 人 (预计131049不扣费)</span><span class="font-medium">$0.0625 → $88.76</span></div>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 2：WhatsApp Campaign 详情报表（3.2.6 & 4.3.3） -----------------
+    function renderCampaignReport() {
+      document.getElementById('topbar-title').textContent = '营销活动';
+      document.getElementById('topbar-subtitle').textContent = '活动效果详情 · 2026黑五返场_英澳欧VIP专享召回';
+
+      return `
+        <div id="camp-report-root" class="space-y-4">
+          <!-- 顶部摘要卡 -->
+          <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-semibold">发送完成</span>
+                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11.5px] font-medium">WhatsApp · 市场营销 (MARKETING)</span>
+                <h2 class="text-[16px] font-semibold text-slate-900">2026黑五返场_英澳欧VIP专享召回</h2>
+              </div>
+              <div class="text-[12px] text-slate-500 flex items-center gap-4">
+                <span>发件号码：<strong>+44 7700 900412 (Aowei Official)</strong></span>
+                <span>模板：<code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">bfcm_vip_comeback_en</code></span>
+                <span>发送时间：2026-12-25 18:00:00</span>
+                <span>归因口径：<strong>Click 5天 + Read 12小时 (跨渠道 Last-Touch)</strong></span>
+              </div>
+            </div>
+            <div class="text-right tabular-nums border-l border-slate-100 pl-5">
+              <div class="text-[11.5px] text-slate-500">实际计费条数 / 结算消费（仅按送达 delivered 计费）</div>
+              <div class="text-[19px] font-bold text-slate-900 mt-0.5">9,652 条 · <span class="text-emerald-700">$602.48</span></div>
+              <div class="text-[11px] text-slate-400">1,568 条退回/未送达消息计费 $0.00</div>
+            </div>
+          </div>
+
+          <!-- 核心 10 项指标矩阵 -->
+          <div class="grid grid-cols-5 gap-3.5 tabular-nums">
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
+              <div class="text-[11.5px] text-slate-500">目标人数 / 过滤数</div>
+              <div class="text-[20px] font-bold text-slate-900 mt-1">12,400 <span class="text-[13px] font-medium text-amber-600">/ 1,180 过滤</span></div>
+              <div class="text-[11px] text-slate-400 mt-1">未订阅 812 · 16h频控 368</div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
+              <div class="text-[11.5px] text-slate-500">已发送 → 成功送达率</div>
+              <div class="text-[20px] font-bold text-slate-900 mt-1">86.02%</div>
+              <div class="text-[11px] text-slate-500 mt-1">送达 <strong>9,652</strong> / 已发送 11,220</div>
+            </div>
+
+            <div id="rep-kpi-read" class="bg-white rounded-xl border-2 border-indigo-200 p-4 shadow-sm">
+              <div class="text-[11.5px] text-slate-700 font-medium flex items-center gap-1">
+                <span>已读率（已统一文案）</span>
+                <span title="若收件人在 WhatsApp 隐私设置中关闭已读回执，系统无法收到已读信号，点击短链时可能出现点击数 > 已读数" class="px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 text-[10px] cursor-help">? 隐私回执说明</span>
+              </div>
+              <div class="text-[20px] font-bold text-indigo-700 mt-1">71.38%</div>
+              <div class="text-[11px] text-slate-500 mt-1">已读 <strong>6,890</strong> / 送达 9,652（含关闭回执说明）</div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm">
+              <div class="text-[11.5px] text-slate-500">短链点击率 / 退订率</div>
+              <div class="text-[20px] font-bold text-slate-900 mt-1">22.22% <span class="text-[12.5px] font-normal text-slate-400">/ 0.66% 退订</span></div>
+              <div class="text-[11px] text-slate-500 mt-1">去重点击 <strong>2,145</strong> · 回复 STOP 64 人</div>
+            </div>
+
+            <div class="bg-gradient-to-br from-indigo-600 to-violet-600 rounded-xl p-4 shadow-sm text-white">
+              <div class="text-[11.5px] text-indigo-100">CartSee 归因销售额 / 订单数</div>
+              <div class="text-[20px] font-bold mt-1">$24,890.50</div>
+              <div class="text-[11px] text-indigo-100 mt-1">归因 <strong>186 单</strong>（订单号去重）· 转化率 1.93%</div>
+            </div>
+          </div>
+
+          <!-- 明细列表切换卡（重点呈现 131049 失败不扣费与禁重试） -->
+          <div id="rep-fail-table" class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 pt-3 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-1">
+                ${[
+                  { k: 'failed',    l: '退回 / 失败明细 (1,568)' },
+                  { k: 'delivered', l: '已送达 & 已读明细 (9,652)' },
+                  { k: 'orders',    l: 'CartSee 归因订单明细 (186)' },
+                  { k: 'filtered',  l: '发送前过滤明细 (1,180)' }
+                ].map(t => `
+                  <button onclick="state.reportTab='${t.k}'; renderAll()" class="px-3.5 py-2.5 text-[12.5px] border-b-2 transition-colors ${state.reportTab === t.k ? 'border-indigo-600 text-indigo-700 font-semibold' : 'border-transparent text-slate-600 hover:text-slate-900'}">${t.l}</button>
+                `).join('')}
+              </div>
+              <button class="h-7 px-3 rounded border border-slate-200 text-[11.5px] text-slate-600 hover:bg-slate-50">导出当前明细 CSV</button>
+            </div>
+
+            ${state.reportTab === 'failed' ? `
+              <table class="w-full text-left text-[12px] tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th class="py-2.5 px-4 font-medium">接收人手机号 (E.164)</th>
+                    <th class="py-2.5 px-4 font-medium">国家</th>
+                    <th class="py-2.5 px-4 font-medium">通道错误码</th>
+                    <th class="py-2.5 px-4 font-medium">可读化失败原因（前端直接展示）</th>
+                    <th class="py-2.5 px-4 font-medium">计费金额</th>
+                    <th class="py-2.5 px-4 font-medium">24h 自动重试策略</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr class="bg-amber-50/40">
+                    <td class="py-3 px-4 font-medium text-slate-800">+1 415-890-2311</td>
+                    <td class="py-3 px-4">🇺🇸 US (美国)</td>
+                    <td class="py-3 px-4"><code class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">131049</code></td>
+                    <td class="py-3 px-4 text-slate-800">受 Meta 平台政策限制未送达（美国号码营销限制或平台生态系统频控 131049）</td>
+                    <td class="py-3 px-4 font-semibold text-emerald-700">$0.00 (未送达不扣费)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold">⛔ 禁止自动重试</span></td>
+                  </tr>
+                  <tr class="bg-amber-50/40">
+                    <td class="py-3 px-4 font-medium text-slate-800">+1 212-604-9821</td>
+                    <td class="py-3 px-4">🇺🇸 US (美国)</td>
+                    <td class="py-3 px-4"><code class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">131049</code></td>
+                    <td class="py-3 px-4 text-slate-800">受 Meta 平台政策限制未送达（美国号码营销限制或平台生态系统频控 131049）</td>
+                    <td class="py-3 px-4 font-semibold text-emerald-700">$0.00 (未送达不扣费)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold">⛔ 禁止自动重试</span></td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-4 font-medium text-slate-800">+44 7911 123456</td>
+                    <td class="py-3 px-4">🇬🇧 GB (英国)</td>
+                    <td class="py-3 px-4"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">131026</code></td>
+                    <td class="py-3 px-4 text-slate-600">该手机号未注册 WhatsApp 账号或客户端版本过低无法接收模板消息</td>
+                    <td class="py-3 px-4 font-semibold text-emerald-700">$0.00 (未送达不扣费)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold">⛔ 禁止自动重试</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            ` : `
+              <div class="p-6 text-[12.5px] text-slate-600">
+                当前展示 <strong>${state.reportTab}</strong> 示例标签页：每行均固化发送瞬间的 <code class="px-1.5 py-0.5 bg-slate-100 rounded">template_category = MARKETING</code>、<code class="px-1.5 py-0.5 bg-slate-100 rounded">sender_phone (from)</code>、<code class="px-1.5 py-0.5 bg-slate-100 rounded">recipient_phone (to)</code> 与幂等计费标记 <code class="px-1.5 py-0.5 bg-slate-100 rounded">charged = 1</code>。切回「退回 / 失败明细」可查看 Meta 131049 专项处理。
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 3：设置 → WhatsApp 设置（3.2.2） -----------------
+    function renderWaSettings() {
+      document.getElementById('topbar-title').textContent = '账号设置';
+      document.getElementById('topbar-subtitle').textContent = 'WhatsApp 设置（授权管理 · 独立智能发送 · 对齐 Klaviyo 独立归因）';
+
+      return `
+        <div class="space-y-4">
+          <!-- 设置页二级导航模拟 -->
+          <div class="bg-white rounded-xl border border-slate-200/80 px-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-[12.5px]">
+              <span class="px-3.5 py-3 text-slate-500">基础信息</span>
+              <span class="px-3.5 py-3 text-slate-500">邮件设置</span>
+              <span class="px-3.5 py-3 text-slate-500">短信设置</span>
+              <span class="px-3.5 py-3 text-slate-400" title="老归因仅控制 Email & SMS">订单归因 (Email/SMS)</span>
+              <span class="px-3.5 py-3 text-slate-500">Web Push 设置</span>
+              <span class="px-3.5 py-3 text-slate-500">App Push 设置</span>
+              <span class="px-3.5 py-3 border-b-2 border-indigo-600 text-indigo-700 font-semibold">WhatsApp 设置</span>
+            </div>
+            <div class="flex items-center gap-2 text-[11.5px]">
+              <span class="text-slate-400">状态演示：</span>
+              <button onclick="state.waAuthPreview='normal'; renderAll()" class="px-2 py-1 rounded ${state.waAuthPreview === 'normal' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">正常已授权</button>
+              <button onclick="state.waAuthPreview='restricted'; renderAll()" class="px-2 py-1 rounded ${state.waAuthPreview === 'restricted' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'}">账号受限告警态</button>
+            </div>
+          </div>
+
+          ${state.waAuthPreview === 'restricted' ? `
+            <div class="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-900 flex items-center justify-between">
+              <div><strong>🚨 Meta 账户受限告警（RESTRICTED）：</strong>检测到当前 WABA 账户或部分发送号码被 Meta 限制外发（内部飞书告警已同步触发），请前往 Meta Business Suite 核查申诉后再启动群发。</div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 bg-rose-200 rounded">自动暂停外发保护</span>
+            </div>
+          ` : ''}
+
+          <!-- 区块 1：易诺 Embedded Signup 授权与发送号码表 -->
+          <section id="set-auth-card" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-[15px] font-semibold text-slate-900">WhatsApp 企业账号授权与发送号码管理</h2>
+                  <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">● 已集成（通道：易诺 YinoArk）</span>
+                </div>
+                <p class="text-[12px] text-slate-500 mt-0.5">通过 Facebook 嵌入式注册（Embedded Signup）绑定商家 WABA 与发送号码，底层自动映射独立易诺租户。</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] text-slate-700">↻ 刷新账户与号码状态</button>
+                <button class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium">＋ 增量授权新号码</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 bg-slate-50/80 rounded-lg p-3.5 border border-slate-200/70 text-[12px]">
+              <div>
+                <span class="text-slate-400">WABA 企业账号 ID：</span>
+                <span class="font-semibold text-slate-800 ml-1 tabular-nums">384920192837412</span>
+              </div>
+              <div>
+                <span class="text-slate-400">WABA 账户名称：</span>
+                <span class="font-semibold text-slate-800 ml-1">Aowei Global Commerce Ltd.</span>
+              </div>
+              <div>
+                <span class="text-slate-400">Meta 账户审核状态：</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ml-1 ${state.waAuthPreview === 'restricted' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                  ${state.waAuthPreview === 'restricted' ? 'RESTRICTED（受限）' : 'APPROVED（审核通过）'}
+                </span>
+              </div>
+            </div>
+
+            <table class="w-full text-left text-[12px] border border-slate-200/70 rounded-lg overflow-hidden tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 border-b border-slate-200/70">
+                <tr>
+                  <th class="py-2.5 px-4 font-medium">发送号码 (E.164)</th>
+                  <th class="py-2.5 px-4 font-medium">WhatsApp 显示昵称</th>
+                  <th class="py-2.5 px-4 font-medium">号码状态</th>
+                  <th class="py-2.5 px-4 font-medium">质量评级</th>
+                  <th class="py-2.5 px-4 font-medium">24h 发送配额等级</th>
+                  <th class="py-2.5 px-4 font-medium">最近同步时间</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="py-2.5 px-4 font-semibold text-slate-800">+44 7700 900412</td>
+                  <td class="py-2.5 px-4">Aowei Official</td>
+                  <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-medium">CONNECTED · 正常可发</span></td>
+                  <td class="py-2.5 px-4"><span class="text-emerald-600 font-semibold">● GREEN (高)</span></td>
+                  <td class="py-2.5 px-4">100,000 客户 / 24h</td>
+                  <td class="py-2.5 px-4 text-slate-400">2026-12-26 14:20</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-4 font-semibold text-slate-800">+1 647-555-0198</td>
+                  <td class="py-2.5 px-4">Aowei North America</td>
+                  <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-medium">CONNECTED · 正常可发</span></td>
+                  <td class="py-2.5 px-4"><span class="text-amber-600 font-semibold">● YELLOW (中)</span></td>
+                  <td class="py-2.5 px-4">10,000 客户 / 24h</td>
+                  <td class="py-2.5 px-4 text-slate-400">2026-12-26 14:20</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <div class="grid grid-cols-12 gap-4">
+            <!-- 区块 2：独立智能发送设置（本期新增） -->
+            <section id="set-smart-card" class="col-span-5 bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-[14.5px] font-semibold text-slate-900">WhatsApp 智能发送时间窗口</h3>
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold">独立字段 · NEW</span>
+                  </div>
+                </div>
+                <p class="text-[12px] text-slate-500 leading-relaxed">
+                  独立控制 WhatsApp 营销消息频控（不再共用邮件 <code class="px-1 bg-slate-100 rounded">emailInterval</code>）。开启智能发送的 Campaign 或营销 Flow 节点，在该时间窗口内若同一手机号已收过本店营销 WA 消息，将自动跳过。
+                </p>
+                <div class="pt-1 flex items-center gap-2">
+                  <span class="text-[12.5px] text-slate-700 font-medium whitespace-nowrap shrink-0">发送间隔窗口：</span>
+                  <input type="number" min="1" max="720" value="${state.smartHours}" oninput="state.smartHours=this.value" class="w-20 h-9 px-2.5 rounded-lg border border-slate-300 text-[13px] font-semibold tabular-nums shrink-0" />
+                  <span class="text-[12px] text-slate-600 whitespace-nowrap">小时（默认 16h，1～720h）</span>
+                </div>
+                <div class="rounded-lg bg-slate-50 border border-slate-200/70 p-2.5 text-[11.5px] text-slate-600">
+                  💡 <strong>交易通知豁免：</strong>使用「交易通知（Utility）」模板的订单/物流 Flow 节点默认关闭智能发送，避免买家连续下单或拆单发货时漏发通知。
+                </div>
+              </div>
+              <div class="pt-4 flex justify-end">
+                <button class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium">保存频控配置</button>
+              </div>
+            </section>
+
+            <!-- 区块 3：完全对齐 Klaviyo 的独立订单归因配置（本期核心新增） -->
+            <section id="set-attribution-card" class="col-span-7 bg-white rounded-xl border-2 border-indigo-200 p-5 shadow-sm flex flex-col justify-between">
+              <div class="space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-[14.5px] font-semibold text-slate-900">WhatsApp 订单归因设置</h3>
+                    <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10.5px] font-semibold">对齐 Klaviyo · 独立于 Email/SMS</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3.5">
+                  <!-- Click 归因 -->
+                  <div class="rounded-lg border border-slate-200 p-3.5 bg-slate-50/40 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[13px] font-semibold text-slate-900">点击归因（Click）</span>
+                      <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">默认开启（必选）</span>
+                    </div>
+                    <p class="text-[11.5px] text-slate-500">买家点击 WhatsApp 追踪短链（剔除退订点击）后在窗口期内下单计入归因。</p>
+                    <div class="flex items-center gap-2 pt-1">
+                      <span class="text-[12px] text-slate-700 whitespace-nowrap shrink-0">归因窗口：</span>
+                      <input type="number" min="1" max="30" value="${state.clickDays}" oninput="state.clickDays=this.value" class="w-16 h-8 px-2 rounded border border-slate-300 text-[12.5px] font-semibold bg-white tabular-nums shrink-0" />
+                      <span class="text-[11.5px] text-slate-600 whitespace-nowrap">天（默认 5 天，1～30 天）</span>
+                    </div>
+                  </div>
+
+                  <!-- Read 已读归因 -->
+                  <div class="rounded-lg border ${state.readAttrOpen ? 'border-indigo-200 bg-indigo-50/30' : 'border-slate-200 bg-slate-50/60'} p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[13px] font-semibold text-slate-900">已读归因（Read）</span>
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11.5px]">
+                        <input type="checkbox" ${state.readAttrOpen ? 'checked' : ''} onchange="state.readAttrOpen=this.checked; renderAll()" class="w-4 h-4 accent-indigo-600" />
+                        <span class="${state.readAttrOpen ? 'text-indigo-700 font-semibold' : 'text-slate-500'}">${state.readAttrOpen ? '已开启' : '已关闭（仅认点击）'}</span>
+                      </label>
+                    </div>
+                    <p class="text-[11.5px] text-slate-500">买家在 App 内点开会话产生已读回执（但未点击链接）后的短窗口归因。</p>
+                    <div class="flex items-center gap-2 pt-1 ${state.readAttrOpen ? '' : 'opacity-40 pointer-events-none'}">
+                      <span class="text-[12px] text-slate-700 whitespace-nowrap shrink-0">归因窗口：</span>
+                      <input type="number" min="1" max="72" value="${state.readHours}" oninput="state.readHours=this.value" class="w-16 h-8 px-2 rounded border border-slate-300 text-[12.5px] font-semibold bg-white tabular-nums shrink-0" />
+                      <span class="text-[11.5px] text-slate-600 whitespace-nowrap">小时（默认 12h，1～72h）</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg bg-indigo-50/70 border border-indigo-100 p-3 text-[11.5px] text-slate-700 space-y-1 leading-relaxed">
+                  <div><strong>1. 跨渠道末次互动（Last-Touch）：</strong>与 Email、SMS、App/Web Push 公平竞争同一笔订单，取下单前最近一次有效互动渠道赋予 100% 归因，绝不跨渠道重复统计 GMV。</div>
+                  <div><strong>2. 送达不归因 &amp; 交易类防注水硬隔离：</strong>送达（Delivered）一律不参与归因；<strong>交易通知（Utility）模板消息底层固定排除出订单归因</strong>（仅统计触达与点击表现，防止发货通知抢走自然复购单）。</div>
+                </div>
+              </div>
+              <div class="pt-4 flex justify-end">
+                <button class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium">保存归因配置</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 4 & 5：WA 模板管理（编辑器 + 列表，3.2.4） -----------------
+    function renderWaTemplates() {
+      document.getElementById('topbar-title').textContent = 'WA 模板';
+      document.getElementById('topbar-subtitle').textContent = state.tplSubTab === 'editor'
+        ? '新建 / 编辑 WhatsApp 模板（新增交易通知 Utility · 订单物流变量 · 4类按钮）'
+        : 'WhatsApp 模板列表（类别筛选 · Meta 强制改判分类警示 · 引用防删保护）';
+
+      const isUtility = state.tplCategory === 'UTILITY';
+
+      return `
+        <div class="space-y-4">
+          <!-- 顶部编辑器 / 列表子视图切换条 -->
+          <div class="bg-white rounded-xl border border-slate-200/80 px-4 py-2.5 flex items-center justify-between shadow-sm">
+            <div class="flex items-center gap-2">
+              <button onclick="state.tplSubTab='editor'; renderAll()" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium ${state.tplSubTab === 'editor' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'}">
+                ✎ 模板编辑器（Utility / Marketing 联动）
+              </button>
+              <button onclick="state.tplSubTab='list'; renderAll()" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium ${state.tplSubTab === 'list' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'}">
+                ☰ 模板列表（含 Meta 强制重分类标签 &amp; 引用防删）
+              </button>
+            </div>
+            <span class="text-[11.5px] text-slate-500">已初始化 <code class="px-1 bg-slate-100 rounded">t_whatsapp_language</code> 全量 Meta 官方语言字典</span>
+          </div>
+
+          ${state.tplSubTab === 'editor' ? `
+            <div id="tpl-editor-card" class="grid grid-cols-12 gap-5 items-start">
+              <!-- 左侧 8 列：编辑器表单 -->
+              <div class="col-span-8 bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">模板名称（仅小写字母/数字/下划线） <span class="text-rose-500">*</span></label>
+                    <input value="${isUtility ? 'order_shipped_notify_us_v1' : 'bfcm_vip_comeback_en'}" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">模板语言（t_whatsapp_language） <span class="text-rose-500">*</span></label>
+                    <select class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                      <option>English (en_US) · 美式英语</option>
+                      <option>English (en_GB) · 英式英语</option>
+                      <option>Spanish (es) · 西班牙语</option>
+                      <option>French (fr) · 法语</option>
+                      <option>German (de) · 德语</option>
+                      <option>Arabic (ar) · 阿拉伯语</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 模板类别选择（核心新增 Utility） -->
+                <div id="tpl-category-box" class="space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <label class="text-[12px] font-medium text-slate-700">模板类别（Category） <span class="text-rose-500">*</span></label>
+                    <span class="text-[11px] text-slate-500">底层默认固定 <code class="px-1 bg-slate-100 rounded">allow_category_change = false</code>（禁止 Meta 静默改分类）</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-3.5">
+                    <div onclick="state.tplCategory='UTILITY'; renderAll()" class="p-3.5 rounded-lg border-2 cursor-pointer transition-all ${isUtility ? 'border-indigo-600 bg-indigo-50/40' : 'border-slate-200 hover:border-slate-300'}">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[13px] font-semibold text-slate-900">交易通知（UTILITY）</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-semibold">本期新增 · 美加可用</span>
+                      </div>
+                      <div class="text-[11.5px] text-slate-600 mt-1">适用于订单确认、发货物流提醒。仅限订单/物流触发 Flow 使用，不参与营销订单归因。</div>
+                    </div>
+                    <div onclick="state.tplCategory='MARKETING'; renderAll()" class="p-3.5 rounded-lg border-2 cursor-pointer transition-all ${!isUtility ? 'border-indigo-600 bg-indigo-50/40' : 'border-slate-200 hover:border-slate-300'}">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[13px] font-semibold text-slate-900">市场营销（MARKETING）</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">Campaign &amp; Flow 可用</span>
+                      </div>
+                      <div class="text-[11.5px] text-slate-600 mt-1">适用于促销折扣、新品群发、浏览/加购/弃购召回（美国 +1 US 号码受限）。</div>
+                    </div>
+                  </div>
+
+                  ${isUtility ? `
+                    <div class="rounded-lg bg-sky-50 border border-sky-200 p-2.5 text-[11.5px] text-sky-900">
+                      ℹ️ <strong>Utility 送审合规要求：</strong>严禁包含优惠码、折扣促单或营销导购用语，否则将被 Meta 拒审或上线后被强制重分类为市场营销模板。
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- 页眉媒体 media_id -->
+                <div class="grid grid-cols-12 gap-3 items-center pt-1">
+                  <div class="col-span-4">
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">页眉（Header，可选）</label>
+                    <select class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                      <option>${isUtility ? '文本页眉（≤60字符，支持1个变量）' : '图片页眉（JPG/PNG ≤5MB · 换取 media_id）'}</option>
+                      <option>无页眉</option>
+                      <option>视频页眉（MP4 ≤16MB）</option>
+                    </select>
+                  </div>
+                  <div class="col-span-8">
+                    <label class="block text-[12px] font-medium text-slate-700 mb-1">页眉内容 / 通道媒体凭证</label>
+                    ${isUtility
+                      ? `<input value="Order Update: {{1}}" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px]" />`
+                      : `<div class="h-9 px-3 rounded-lg border border-emerald-200 bg-emerald-50/50 flex items-center justify-between text-[12px]">
+                           <span class="text-slate-700">bfcm_banner_2026.png (1.4 MB)</span>
+                           <code class="text-[11px] text-emerald-700 font-semibold">易诺 media_id: med_9f82a10c4b ✓</code>
+                         </div>`}
+                  </div>
+                </div>
+
+                <!-- 正文、新增订单/物流变量与 4 类按钮 -->
+                <div id="tpl-var-btns-box" class="space-y-4 pt-1">
+                  <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                      <label class="text-[12px] font-medium text-slate-700">正文（Body · ≤1,024 字符，自动按序转为位置参数） <span class="text-rose-500">*</span></label>
+                      <span class="text-[11px] text-slate-400">校验：变量不可位于首尾或紧邻连续出现</span>
+                    </div>
+                    <!-- 分组变量快捷插入栏 -->
+                    <div class="p-2.5 rounded-t-lg border border-b-0 border-slate-200 bg-slate-50 space-y-1.5 text-[11.5px]">
+                      <div class="flex items-center flex-wrap gap-1.5">
+                        <span class="text-slate-400 font-medium">联系人变量：</span>
+                        <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 cursor-pointer hover:border-indigo-400">+ First Name</span>
+                        <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 cursor-pointer hover:border-indigo-400">+ Shop Name</span>
+                      </div>
+                      <div class="flex items-center flex-wrap gap-1.5">
+                        <span class="text-indigo-700 font-semibold">订单/物流变量 (NEW)：</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium cursor-pointer">+ 订单号 orderName</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium cursor-pointer">+ 订单金额 orderTotalPrice</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium cursor-pointer">+ 物流商 trackingCompany</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium cursor-pointer">+ 运单号 trackingNumber</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium cursor-pointer">+ 物流追踪链接 trackingUrl</span>
+                      </div>
+                    </div>
+                    <textarea rows="3" class="w-full p-3 rounded-b-lg border border-slate-200 text-[12.5px] leading-relaxed focus:outline-none focus:border-indigo-500">${isUtility
+                      ? 'Hi {{firstName}}, great news! Your order {{orderName}} has been shipped via {{trackingCompany}} with tracking number {{trackingNumber}}. You can track real-time delivery status below.'
+                      : 'Hi {{firstName}}, your VIP early-access deal at Aowei Living is live! Tap {{abandonedCheckoutUrl}} before midnight to enjoy 20% OFF.'}</textarea>
+                  </div>
+
+                  <!-- 变量示例值 Sample Values -->
+                  <div class="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <div class="text-[11.5px] font-semibold text-slate-700 mb-2">送审变量示例值（Meta 审核必填 Sample Values）</div>
+                    <div class="grid grid-cols-4 gap-2 text-[11.5px]">
+                      <input value="{{1}} = #AW10492" class="h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                      <input value="{{2}} = Michael" class="h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                      <input value="{{3}} = USPS" class="h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                      <input value="{{4}} = 940011189922" class="h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                    </div>
+                  </div>
+
+                  <!-- 页脚 Footer -->
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="text-[12px] font-medium text-slate-700">页脚（Footer · ≤60 字符纯文本）</label>
+                      <button class="text-[11px] text-indigo-600 hover:underline">＋ 快捷填入退订引导 "Reply STOP to unsubscribe"</button>
+                    </div>
+                    <input value="Reply STOP to unsubscribe" class="w-full h-8 px-3 rounded-lg border border-slate-200 text-[12px]" />
+                  </div>
+
+                  <!-- 操作按钮：扩展至 4 类标准按钮 -->
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <label class="text-[12px] font-medium text-slate-700">操作按钮（扩展支持 4 类标准按钮）</label>
+                      <div class="flex items-center gap-1.5 text-[11px]">
+                        <span class="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium cursor-pointer">+ 访问链接 (URL ≤2)</span>
+                        <span class="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium cursor-pointer">+ 拨打电话 (PHONE ≤1)</span>
+                        <span class="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium cursor-pointer">+ 快捷回复 (QUICK_REPLY ≤3)</span>
+                        <span class="px-2 py-1 rounded border ${isUtility ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed' : 'border-indigo-200 bg-indigo-50 text-indigo-700 font-medium cursor-pointer'}" title="Utility 模板禁用优惠码按钮以防拒审">+ 复制优惠码 (COPY_CODE ${isUtility ? '· 仅营销可用' : '≤1'})</span>
+                      </div>
+                    </div>
+
+                    <div class="space-y-2 text-[12px]">
+                      <div class="p-2.5 rounded-lg border border-slate-200 flex items-center gap-2.5 bg-slate-50/50">
+                        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[11px] font-semibold shrink-0">URL 链接</span>
+                        <input value="${isUtility ? 'Track Package' : 'Complete Checkout'}" class="w-40 h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                        <input value="${isUtility ? '{{trackingUrl}} (自动转每人专属追踪短链)' : '{{abandonedCheckoutUrl}}'}" class="flex-1 h-8 px-2.5 rounded border border-slate-200 bg-white font-mono text-[11.5px]" />
+                      </div>
+                      <div class="p-2.5 rounded-lg border border-slate-200 flex items-center gap-2.5 bg-slate-50/50">
+                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold shrink-0">PHONE 电话</span>
+                        <input value="Call Support" class="w-40 h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                        <input value="+1 800-555-0199" class="flex-1 h-8 px-2.5 rounded border border-slate-200 bg-white font-mono text-[11.5px]" />
+                      </div>
+                      <div class="p-2.5 rounded-lg border border-slate-200 flex items-center gap-2.5 bg-slate-50/50">
+                        <span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-semibold shrink-0">QUICK_REPLY</span>
+                        <input value="Stop notifications" class="w-40 h-8 px-2.5 rounded border border-slate-200 bg-white" />
+                        <span class="text-[11.5px] text-slate-500">绑定 Payload: <code class="px-1 bg-white border rounded">STOP</code>（点击自动触发退订闭环）</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+                  <button class="h-9 px-4 rounded-lg border border-slate-200 text-[12.5px] text-slate-700">保存草稿</button>
+                  <button onclick="state.tplSubTab='list'; renderAll()" class="h-9 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[12.5px] font-medium">保存并提交 Meta 审核</button>
+                </div>
+              </div>
+
+              <!-- 右侧 4 列：Utility / Marketing 实时真机预览 -->
+              <div class="col-span-4 bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm sticky top-4">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[13px] font-semibold text-slate-900">终端预览 · ${isUtility ? '交易通知 (Utility)' : '市场营销 (Marketing)'}</span>
+                  <span class="px-2 py-0.5 rounded text-[10.5px] font-semibold ${isUtility ? 'bg-sky-50 text-sky-700' : 'bg-indigo-50 text-indigo-700'}">${isUtility ? '美加 +1 可发' : '非美市场群发'}</span>
+                </div>
+                <div class="rounded-2xl overflow-hidden border-[5px] border-slate-800">
+                  <div class="bg-[#075E54] text-white px-3.5 py-2.5 text-[12.5px] font-semibold">Aowei Official ✓</div>
+                  <div class="wa-chat-bg p-3.5 min-h-[290px] flex flex-col justify-end">
+                    <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+                      <div class="px-3 pt-2.5 text-[12.5px] font-bold text-slate-900">${isUtility ? 'Order Update: #AW10492' : 'BLACK FRIDAY VIP · 20% OFF'}</div>
+                      <div class="p-3 text-[12px] text-slate-800 leading-relaxed">
+                        ${isUtility
+                          ? 'Hi Michael, great news! Your order #AW10492 has been shipped via USPS with tracking number 940011189922. You can track real-time delivery status below.'
+                          : 'Hi Emma, your VIP early-access deal at Aowei Living is live! Tap https://csee.io/w/9pL2x before midnight to enjoy 20% OFF.'}
+                      </div>
+                      <div class="px-3 pb-2 flex justify-between text-[10.5px] text-slate-400">
+                        <span>Reply STOP to unsubscribe</span><span>14:18 ✓✓</span>
+                      </div>
+                      <div class="border-t border-slate-100 divide-y divide-slate-100 text-center text-[12px] font-medium text-[#00A5F4]">
+                        <div class="py-2">🔗 ${isUtility ? 'Track Package' : 'Complete Checkout'}</div>
+                        <div class="py-2">📞 Call Support</div>
+                        <div class="py-2">↩ Stop notifications</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <!-- 模板列表子视图 -->
+            <div id="tpl-list-card" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <input placeholder="搜索模板名称..." class="w-60 h-9 px-3 rounded-lg border border-slate-200 text-[12.5px]" />
+                  <select class="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                    <option>全部类别（Marketing + Utility）</option>
+                    <option>交易通知（UTILITY）</option>
+                    <option>市场营销（MARKETING）</option>
+                  </select>
+                  <select class="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                    <option>全部审核状态</option>
+                    <option>已通过 (approved)</option>
+                    <option>未通过 (rejected)</option>
+                    <option>已暂停 (paused)</option>
+                  </select>
+                </div>
+                <button onclick="state.tplSubTab='editor'; renderAll()" class="h-9 px-4 rounded-lg bg-indigo-600 text-white text-[12.5px] font-medium">＋ 新建 WA 模板</button>
+              </div>
+
+              ${state.tplDeleteAlert ? `
+                <div class="rounded-lg border border-rose-300 bg-rose-50 p-3 flex items-center justify-between text-[12px] text-rose-900">
+                  <span><strong>⛔ 引用保护拦截：</strong>模板 <code class="px-1 bg-rose-100 rounded">order_shipped_notify_us_v1</code> 正被运行中营销流程 <strong>「美加订单发货履约通知 Flow」</strong> 引用，请先停用或解绑对应节点后再删除。</span>
+                  <button onclick="state.tplDeleteAlert=false; renderAll()" class="text-rose-700 font-semibold px-2">知道了</button>
+                </div>
+              ` : ''}
+
+              <table class="w-full text-left text-[12px] border border-slate-200/70 rounded-lg overflow-hidden tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200/70">
+                  <tr>
+                    <th class="py-2.5 px-4 font-medium">模板名称</th>
+                    <th class="py-2.5 px-4 font-medium">当前类别 &amp; 改判监控</th>
+                    <th class="py-2.5 px-4 font-medium">语言</th>
+                    <th class="py-2.5 px-4 font-medium">审核状态</th>
+                    <th class="py-2.5 px-4 font-medium">引用中活动 / Flow</th>
+                    <th class="py-2.5 px-4 font-medium">操作</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr>
+                    <td class="py-3 px-4 font-mono font-medium text-slate-900">order_shipped_notify_us_v1</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-semibold">交易通知 (UTILITY)</span></td>
+                    <td class="py-3 px-4">en_US</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">● 已通过 (approved)</span></td>
+                    <td class="py-3 px-4 text-slate-600">Flow: 美加订单发货履约通知</td>
+                    <td class="py-3 px-4 space-x-2">
+                      <button onclick="state.tplSubTab='editor'; renderAll()" class="text-indigo-600 hover:underline">查看</button>
+                      <button onclick="state.tplDeleteAlert=true; renderAll()" class="text-rose-600 hover:underline">删除(测试拦截)</button>
+                    </td>
+                  </tr>
+                  <tr class="bg-amber-50/40">
+                    <td class="py-3 px-4 font-mono font-medium text-slate-900">order_receipt_with_coupon_v2</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">市场营销 (MARKETING)</span>
+                      <div class="text-[11px] text-amber-800 font-semibold mt-1">⚠ 已被 Meta 从 Utility 强制改判 · Flow 已自动切回仅发「已订阅==1」</div>
+                    </td>
+                    <td class="py-3 px-4">en_US</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">● 已通过 (approved)</span></td>
+                    <td class="py-3 px-4 text-slate-600">Flow: 下单确认流 (已降级保护)</td>
+                    <td class="py-3 px-4"><button class="text-indigo-600 hover:underline">复制修改</button></td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-4 font-mono font-medium text-slate-900">bfcm_flash_sale_de</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">市场营销 (MARKETING)</span></td>
+                    <td class="py-3 px-4">de</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">● 未通过 (rejected)</span>
+                      <div class="text-[11px] text-rose-600 mt-0.5">驳回原因：VARIABLE_AT_END（正文末尾不允许直接以变量结束）</div>
+                    </td>
+                    <td class="py-3 px-4 text-slate-400">未引用</td>
+                    <td class="py-3 px-4"><button onclick="state.tplSubTab='editor'; renderAll()" class="text-indigo-600 hover:underline">编辑重提</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 6：营销流程 Flow（订单触发器开放 + Utility 归因隔离，3.2.5） -----------------
+    function renderWaFlow() {
+      document.getElementById('topbar-title').textContent = '营销流程（Flow）';
+      document.getElementById('topbar-subtitle').textContent = '美加订单发货履约通知 Flow（开放订单/物流触发事件 · Utility 交易豁免与排除归因）';
+
+      const isErr = state.flowScene === 'mismatch_err';
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200/80 px-4 py-2.5 flex items-center justify-between shadow-sm">
+            <div class="flex items-center gap-2 text-[12px]">
+              <span class="font-semibold text-slate-700">交互场景切换：</span>
+              <button onclick="state.flowScene='utility_order'; renderAll()" class="px-3 py-1.5 rounded-lg font-medium ${!isErr ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">场景 A：订单发货触发 + Utility 模板（正常态 &amp; 报表排除归因）</button>
+              <button onclick="state.flowScene='mismatch_err'; renderAll()" class="px-3 py-1.5 rounded-lg font-medium ${isErr ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'}">场景 B：浏览触发器误选订单变量模板（防呆拦截态）</button>
+            </div>
+            <span class="text-[11.5px] text-emerald-700 font-medium">✓ 已移除 OdsRealtimeEventInfoMapper.xml 中 channel2 != 2 贡献屏蔽</span>
+          </div>
+
+          <div class="grid grid-cols-12 gap-5 items-start">
+            <!-- 左侧 7 列：Flow 画布与节点统计卡 -->
+            <div class="col-span-7 bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-5">
+              <!-- 触发器卡片 -->
+              <div id="flow-trigger-card" class="rounded-xl border-2 border-indigo-200 bg-indigo-50/30 p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10.5px] font-semibold">触发事件（Trigger）</span>
+                  <span class="text-[11px] text-indigo-700 font-medium">支持 Shopify / Shopline / Shoplazza / WooCommerce / OpenAPI / OEMSAAS</span>
+                </div>
+                <div class="text-[14px] font-semibold text-slate-900">
+                  ${isErr ? '当用户 浏览商品 (VIEW_PRODUCT) 时触发' : '当订单 发货完成 (FULFILLED_ORDER) 时触发'}
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                  <span class="text-slate-500">本期新增开放触发器白名单：</span>
+                  <span class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700 font-medium">Placed Order 下单</span>
+                  <span class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700 font-medium">Order Paid 支付</span>
+                  <span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-medium">Fulfilled / 部分发货</span>
+                  <span class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700 font-medium">Order Delivered 妥投</span>
+                  <span class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700 font-medium">Cancelled / Refunded</span>
+                </div>
+              </div>
+
+              <div class="flex justify-center text-slate-300 text-lg leading-none">↓</div>
+
+              <!-- 发送 WhatsApp 动作节点卡片（带节点报表统一“已读率”与 Utility 订单 --） -->
+              <div class="rounded-xl border-2 border-emerald-500 bg-white p-4 shadow-md space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-md bg-emerald-500 text-white font-bold text-[12px] grid place-items-center">W</span>
+                    <span class="text-[14px] font-semibold text-slate-900">发送 WhatsApp · 美加包裹发货通知</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-semibold">交易通知 (UTILITY)</span>
+                </div>
+
+                <!-- 节点内嵌效果概览（重点展示已读率文案 + Utility 归因 --） -->
+                <div class="grid grid-cols-5 gap-2 bg-slate-50 rounded-lg p-3 border border-slate-200/80 tabular-nums text-center">
+                  <div>
+                    <div class="text-[10.5px] text-slate-500">已发送</div>
+                    <div class="text-[14px] font-bold text-slate-900 mt-0.5">18,420</div>
+                  </div>
+                  <div>
+                    <div class="text-[10.5px] text-slate-500">送达率</div>
+                    <div class="text-[14px] font-bold text-emerald-700 mt-0.5">94.6%</div>
+                  </div>
+                  <div>
+                    <div class="text-[10.5px] text-indigo-700 font-semibold" title="已替换老代码“打开率”文案">已读率 (?)</div>
+                    <div class="text-[14px] font-bold text-indigo-700 mt-0.5">83.2%</div>
+                  </div>
+                  <div>
+                    <div class="text-[10.5px] text-slate-500">点击率</div>
+                    <div class="text-[14px] font-bold text-slate-900 mt-0.5">46.8%</div>
+                  </div>
+                  <div class="bg-slate-200/60 rounded px-1 py-0.5" title="交易通知(Utility)模板底层固定不参与营销订单归因，防止自然复购注水">
+                    <div class="text-[10px] text-slate-600">归因订单 / GMV</div>
+                    <div class="text-[13.5px] font-bold text-slate-500 mt-0.5">-- / --</div>
+                  </div>
+                </div>
+                <div class="text-[11px] text-slate-500 flex items-center justify-between">
+                  <span>💡 报表说明：Utility 交易通知仅统计送达/已读/点击漏斗，<strong>订单数与销售额固定展示 <code class="px-1 bg-slate-100 rounded">--</code>（底层不抢占营销归因）</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右侧 5 列：发送 WhatsApp 节点配置抽屉 -->
+            <div id="flow-drawer-card" class="col-span-5 bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+              <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <h3 class="text-[14.5px] font-semibold text-slate-900">节点配置抽屉 · 发送 WhatsApp</h3>
+                <span class="text-[11px] text-slate-400">写入时固化 template_category 快照</span>
+              </div>
+
+              <div>
+                <label class="block text-[12px] font-medium text-slate-700 mb-1">发送 WhatsApp 号码</label>
+                <select class="w-full h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] bg-white">
+                  <option>+1 647-555-0198 · Aowei North America (CONNECTED)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[12px] font-medium text-slate-700 mb-1">选择已通过审核的 WA 模板</label>
+                <div class="p-3 rounded-lg border ${isErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[12.5px] font-semibold text-slate-900">order_shipped_notify_us_v1</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10.5px] font-semibold">UTILITY · 交易通知</span>
+                  </div>
+                  <div class="text-[11.5px] text-slate-500">包含变量：<code class="px-1 bg-white border rounded">{{orderName}}</code> <code class="px-1 bg-white border rounded">{{trackingCompany}}</code> <code class="px-1 bg-white border rounded">{{trackingUrl}}</code></div>
+                </div>
+              </div>
+
+              ${isErr ? `
+                <div class="rounded-lg border border-rose-300 bg-rose-50 p-3 text-[12px] text-rose-900 leading-relaxed">
+                  <strong>⛔ 变量上下文防呆校验失败（阻止保存）：</strong><br/>
+                  当前 Flow 触发事件为 <strong>「浏览商品 (VIEW_PRODUCT)」</strong>，事件上下文不包含订单与物流数据，无法使用含 <code class="px-1 bg-rose-100 rounded">{{orderName}}</code>、<code class="px-1 bg-rose-100 rounded">{{trackingUrl}}</code> 变量的模板，请更换为营销类模板。
+                </div>
+              ` : `
+                <div class="rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-[11.5px] text-sky-950 space-y-1 leading-relaxed">
+                  <div class="font-semibold">✓ 交易通知（UTILITY）发送放行口径生效中：</div>
+                  <div>• <strong>订阅校验：</strong>仅拦截 <code class="px-1 bg-white rounded">WA订阅状态 == 2 (已退订)</code> 的联系人；<strong>未订阅 (0) 的实时下单美加买家允许发送履约通知</strong>（如需严苛模式可在下方「用户筛选」叠加 WA订阅=已订阅）。</div>
+                  <div>• <strong>智能发送：</strong>Utility 模板<strong>默认关闭</strong>智能发送，防止买家拆单或连续下单漏收物流通知。</div>
+                </div>
+              `}
+
+              <div class="space-y-2.5 pt-1 text-[12px]">
+                <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200">
+                  <span>智能发送（跳过 ${state.smartHours}h 内重复触达）</span>
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px]">已默认关闭 (Utility 豁免)</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200">
+                  <span>节点附加用户筛选（可选）</span>
+                  <span class="text-indigo-600 font-medium cursor-pointer">＋ 添加筛选条件</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200">
+                  <span>短链 UTM 参数追踪（type=1 Flow）</span>
+                  <span class="text-emerald-700 font-medium">已开启 (cartsee / whatsapp)</span>
+                </div>
+              </div>
+
+              <div class="pt-2 flex justify-end gap-2">
+                <button class="h-8 px-3.5 rounded-lg border border-slate-200 text-[12px]">取消</button>
+                <button ${isErr ? 'disabled' : ''} class="h-8 px-4 rounded-lg text-white text-[12px] font-medium ${isErr ? 'bg-slate-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}">保存节点配置</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 7：订阅采集 / CSV 导入 / 分群字典 & 财务双模式账单后台（3.2.3 & 3.2.7） -----------------
+    function renderWaConsentAndBilling() {
+      document.getElementById('topbar-title').textContent = '订阅同步与双模式计费账单';
+      document.getElementById('topbar-subtitle').textContent = '4条合规订阅来源（切断 SMS→WA）· 分群字典修复 · 财务后台 t_bill 月度 WhatsApp 账单';
+
+      return `
+        <div class="space-y-5">
+          <!-- 上半区：3.2.3 订阅采集、CSV 导入与用户分群下拉修复 -->
+          <section id="consent-sources-card" class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-[15px] font-semibold text-slate-900">存量与增量 WhatsApp 订阅合规闭环（彻底切断 SMS → WA 同步）</h2>
+                <p class="text-[12px] text-slate-500 mt-0.5">Shopify 店走原生 <code class="px-1 bg-slate-100 rounded">whatsAppMarketingConsent</code> 双向同步；Shopline / Shoplazza 店默认初始化为 <code class="px-1 bg-slate-100 rounded">0(未订阅)</code>，通过以下合规入口沉淀订阅。</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11.5px] font-semibold">铁律：2(已退订) 最高优先级，任何日常同步严禁覆盖</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 text-[12px]">
+              <!-- 触点 A：订阅工具表单 -->
+              <div class="rounded-lg border border-slate-200 p-3.5 space-y-2.5 bg-slate-50/40">
+                <div class="font-semibold text-slate-900 flex items-center justify-between">
+                  <span>① 订阅工具（弹窗表单）扩展</span>
+                  <span class="text-[10.5px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">Shopline/Shoplazza 主力获客</span>
+                </div>
+                <div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                  <div class="text-[11.5px] font-medium text-slate-700">手机号组件新增勾选项：</div>
+                  <label class="flex items-start gap-2 text-[11.5px] text-slate-700">
+                    <input type="checkbox" checked class="mt-0.5 accent-indigo-600" />
+                    <span>同时采集 <strong>WhatsApp 营销订阅同意</strong>（提交后更新 <code class="bg-slate-100 px-1 rounded">whats_app_subscribe_status = 1</code> 并写 144 事件）</span>
+                  </label>
+                  <div class="p-2 rounded bg-slate-50 border border-dashed border-slate-200 text-[11px] text-slate-600">
+                    商城前端预览：<br/>☑ <em>Send me order updates &amp; VIP offers on WhatsApp</em>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 触点 B：CSV 批量导入 -->
+              <div class="rounded-lg border border-slate-200 p-3.5 space-y-2.5 bg-slate-50/40">
+                <div class="font-semibold text-slate-900 flex items-center justify-between">
+                  <span>② 联系人 CSV 导入新增列映射</span>
+                  <span class="text-[10.5px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">存量白名单迁移</span>
+                </div>
+                <div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between text-[11.5px]">
+                    <span class="text-slate-500">CSV 列 <code class="bg-slate-100 px-1 rounded">wa_consent</code> →</span>
+                    <span class="font-semibold text-indigo-700">WhatsApp 订阅状态</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500">支持值：<code class="bg-slate-100 px-1 rounded">SUBSCRIBED(1)</code> / <code class="bg-slate-100 px-1 rounded">UNSUBSCRIBED(2)</code> / <code class="bg-slate-100 px-1 rounded">NOT_SUBSCRIBED(0)</code></div>
+                  <label class="flex items-start gap-1.5 text-[11px] text-amber-900 bg-amber-50 p-1.5 rounded border border-amber-200">
+                    <input type="checkbox" checked class="mt-0.5 accent-amber-600" />
+                    <span>我确认导入为已订阅的用户均已获得明确 WhatsApp Opt-in 授权（默认不覆盖本地已退订用户）</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 触点 C：用户分群 ES 字典修复 -->
+              <div class="rounded-lg border border-slate-200 p-3.5 space-y-2.5 bg-slate-50/40">
+                <div class="font-semibold text-slate-900 flex items-center justify-between">
+                  <span>③ 用户群（分群）属性下拉修复</span>
+                  <span class="text-[10.5px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">修复 test2 暂无数据</span>
+                </div>
+                <div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                  <div class="text-[11.5px] text-slate-600">恢复 ES <code class="bg-slate-100 px-1 rounded">cartsee_contact.whatsapp_subscribe_status</code> 同步并补齐枚举字典：</div>
+                  <div class="flex items-center gap-1.5 text-[11.5px]">
+                    <span class="px-2 py-1 rounded border border-slate-200 bg-slate-50">WhatsApp订阅状态</span>
+                    <span class="px-2 py-1 rounded border border-slate-200 bg-slate-50">等于</span>
+                    <span class="px-2 py-1 rounded border-2 border-indigo-500 bg-indigo-50 text-indigo-700 font-semibold">已订阅 (1) ▾</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500">下拉可选项：<span class="text-slate-800 font-medium">已订阅(1) / 未订阅(0) / 取消订阅(2)</span></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 下半区：3.2.7 内部财务管理后台（ACMS）— KA 月结账单 t_bill 与国家×分类价目表 -->
+          <section id="bill-admin-card" class="bg-white rounded-xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10.5px] font-semibold">ACMS 财务运营后台视角</span>
+                  <h2 class="text-[15px] font-semibold text-slate-900">双模式计费闭环：KA 月结账单（t_bill） &amp; 国家×分类两级价目表</h2>
+                </div>
+                <p class="text-[12px] text-slate-500 mt-0.5">对齐 Meta 规则仅对 <code class="px-1 bg-slate-100 rounded">delivered</code>（或先到 <code class="px-1 bg-slate-100 rounded">read</code>）按 <code class="px-1 bg-slate-100 rounded">t_contact_whatsapp.charged</code> 幂等计费 1 次。</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="state.billSubTab='tbill'; renderAll()" class="h-8 px-3 rounded-lg text-[12px] font-medium ${state.billSubTab === 'tbill' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">月结账单管理 (t_bill · 新增 WhatsApp 类型)</button>
+                <button onclick="state.billSubTab='ratecard'; renderAll()" class="h-8 px-3 rounded-lg text-[12px] font-medium ${state.billSubTab === 'ratecard' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">国家×分类价目表 (t_whatsapp_area_fee)</button>
+              </div>
+            </div>
+
+            ${state.billSubTab === 'tbill' ? `
+              <div class="flex items-center justify-between text-[12px]">
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-500">账单月份：</span>
+                  <select class="h-8 px-2.5 rounded border border-slate-200 bg-white"><option>2026-12（次月2日自动出账）</option></select>
+                  <span class="text-slate-500 ml-2">业务类型（BillBizType）：</span>
+                  <select class="h-8 px-2.5 rounded border border-indigo-300 bg-indigo-50/50 text-indigo-800 font-medium">
+                    <option>全部（Email + SMS + WhatsApp）</option>
+                    <option>WhatsApp（本期新增）</option>
+                  </select>
+                </div>
+                <span class="text-[11.5px] text-slate-500">汇总链路：<code class="bg-slate-100 px-1 rounded">t_bill_company_summary_day</code> → <code class="bg-slate-100 px-1 rounded">t_bill_company_summary</code> → <code class="bg-slate-100 px-1 rounded">t_bill</code></span>
+              </div>
+
+              <table class="w-full text-left text-[12px] border border-slate-200/70 rounded-lg overflow-hidden tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200/70">
+                  <tr>
+                    <th class="py-2.5 px-4 font-medium">账单编号</th>
+                    <th class="py-2.5 px-4 font-medium">客户主体 (entity_id)</th>
+                    <th class="py-2.5 px-4 font-medium">业务类型 (BillBizType)</th>
+                    <th class="py-2.5 px-4 font-medium">计费送达量 (whatsapp_count)</th>
+                    <th class="py-2.5 px-4 font-medium">结算币种 (whatsapp_currency_type)</th>
+                    <th class="py-2.5 px-4 font-medium">账单金额 (whatsapp_fee)</th>
+                    <th class="py-2.5 px-4 font-medium">操作</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr class="bg-indigo-50/40">
+                    <td class="py-3 px-4 font-mono text-slate-800">BILL-202612-WA-011</td>
+                    <td class="py-3 px-4 font-semibold text-slate-900">澳维 (entity_id = 11 · 41店)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500 text-white text-[11px] font-semibold">WhatsApp · NEW</span></td>
+                    <td class="py-3 px-4">142,850 条 (Marketing 64K / Utility 78.8K)</td>
+                    <td class="py-3 px-4">USD (美元)</td>
+                    <td class="py-3 px-4 font-bold text-slate-900">$5,128.40</td>
+                    <td class="py-3 px-4 space-x-2 text-indigo-600 font-medium">
+                      <button class="hover:underline">导出 Excel 明细</button>
+                      <button class="hover:underline">下载 Invoice PDF</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 px-4 font-mono text-slate-500">BILL-202612-SMS-011</td>
+                    <td class="py-3 px-4 text-slate-700">澳维 (entity_id = 11 · 41店)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">SMS 短信</span></td>
+                    <td class="py-3 px-4">1,104,200 条</td>
+                    <td class="py-3 px-4">USD (美元)</td>
+                    <td class="py-3 px-4 font-medium text-slate-700">$13,244.78</td>
+                    <td class="py-3 px-4 text-slate-400">导出 Excel · Invoice</td>
+                  </tr>
+                  <tr class="bg-indigo-50/40">
+                    <td class="py-3 px-4 font-mono text-slate-800">BILL-202612-WA-044</td>
+                    <td class="py-3 px-4 font-semibold text-slate-900">依卡瑞 (entity_id = 44 · 43店)</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500 text-white text-[11px] font-semibold">WhatsApp · NEW</span></td>
+                    <td class="py-3 px-4">58,400 条 (Marketing 26K / Utility 32.4K)</td>
+                    <td class="py-3 px-4">CNY (人民币折算)</td>
+                    <td class="py-3 px-4 font-bold text-slate-900">¥15,640.20</td>
+                    <td class="py-3 px-4 space-x-2 text-indigo-600 font-medium">
+                      <button class="hover:underline">导出 Excel 明细</button>
+                      <button class="hover:underline">下载 Invoice PDF</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            ` : `
+              <table class="w-full text-left text-[12px] border border-slate-200/70 rounded-lg overflow-hidden tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200/70">
+                  <tr>
+                    <th class="py-2.5 px-4 font-medium">国家 / 地区 (country_code)</th>
+                    <th class="py-2.5 px-4 font-medium">国际区号规则</th>
+                    <th class="py-2.5 px-4 font-medium">模板分类 (template_category)</th>
+                    <th class="py-2.5 px-4 font-medium">标准对外单价 (t_whatsapp_area_fee)</th>
+                    <th class="py-2.5 px-4 font-medium">KA 协议价覆盖示例 (t_company_charge)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr>
+                    <td class="py-2.5 px-4 font-medium">🇺🇸 美国 (US)</td>
+                    <td class="py-2.5 px-4">+1 (北美区号精确归属识别 US)</td>
+                    <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 text-[11px] font-semibold">UTILITY (交易通知)</span></td>
+                    <td class="py-2.5 px-4 font-semibold">$0.0080 / 条</td>
+                    <td class="py-2.5 px-4 text-emerald-700">澳维协议价：$0.0065 / 条</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-4 font-medium">🇨🇦 加拿大 (CA)</td>
+                    <td class="py-2.5 px-4">+1 (北美区号精确归属识别 CA)</td>
+                    <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">MARKETING / UTILITY</span></td>
+                    <td class="py-2.5 px-4 font-semibold">$0.0625 / $0.0085</td>
+                    <td class="py-2.5 px-4 text-emerald-700">澳维协议价：$0.0562 / $0.0070</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-4 font-medium">🇬🇧 英国 (GB)</td>
+                    <td class="py-2.5 px-4">+44</td>
+                    <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">MARKETING / UTILITY</span></td>
+                    <td class="py-2.5 px-4 font-semibold">$0.0680 / $0.0280</td>
+                    <td class="py-2.5 px-4 text-emerald-700">澳维协议价：$0.0620 / $0.0250</td>
+                  </tr>
+                </tbody>
+              </table>
+            `}
+          </section>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. 评审导览菜单与评论角标挂载（position: relative + 右上角绝对定位）
+    // =========================================================================
+    function renderReviewControls() {
+      document.getElementById('spot-count').textContent = NAV_SPOTS.length;
+      document.getElementById('anno-count').textContent = ANNOTATIONS.length;
+      document.getElementById('panel-anno-total').textContent = ANNOTATIONS.length;
+
+      // 渲染快速导览下拉列表
+      document.getElementById('spot-menu-list').innerHTML = NAV_SPOTS.map(sp => `
+        <button onclick="jumpToSpot('${sp.key}')" class="w-full text-left px-3.5 py-2.5 hover:bg-indigo-50/70 transition-colors flex items-start gap-2">
+          <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[11px] grid place-items-center shrink-0 mt-0.5">${sp.n}</span>
+          <span class="text-[12px] font-medium text-slate-800 leading-snug">${sp.label}</span>
+        </button>
+      `).join('');
+
+      // 更新评论按钮样式
+      document.body.classList.toggle('show-comments', state.commentsOn);
+      const btnComments = document.getElementById('btn-toggle-comments');
+      const btnPanel = document.getElementById('btn-toggle-panel');
+      if (state.commentsOn) {
+        btnComments.className = 'h-7 px-2.5 rounded-md text-[11.5px] bg-amber-400 border border-amber-400 text-slate-900 font-semibold shadow-sm flex items-center gap-1';
+        btnPanel.classList.remove('hidden');
+        btnPanel.textContent = state.panelOpen ? '关闭列表' : '全部评论';
+      } else {
+        btnComments.className = 'h-7 px-2.5 rounded-md text-[11.5px] bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm flex items-center gap-1';
+        btnPanel.classList.add('hidden');
+        state.panelOpen = false;
+      }
+
+      const panel = document.getElementById('anno-panel');
+      panel.classList.toggle('hidden', !(state.commentsOn && state.panelOpen));
+
+      // 渲染右侧全部评论列表
+      document.getElementById('anno-panel-list').innerHTML = ANNOTATIONS.map(a => `
+        <button onclick="jumpToAnnotation(${a.id})" class="w-full text-left px-4 py-3 hover:bg-amber-50/70 transition-colors ${state.activeAnnoId === a.id ? 'bg-amber-50' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[12px] font-semibold text-slate-900">${a.id}. ${a.title}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 shrink-0">${a.page}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-1 leading-relaxed">${a.logic}</div>
+        </button>
+      `).join('');
+
+      mountAnnotationBadges();
+    }
+
+    function mountAnnotationBadges() {
+      // 清理旧角标
+      document.querySelectorAll('.prd-anno-badge').forEach(el => el.remove());
+
+      const pageAnnos = ANNOTATIONS.filter(a => a.page === state.route);
+      const anchorCountMap = {};
+
+      pageAnnos.forEach(a => {
+        // WA 模板页区分 editor 与 list 两个子标签页，避免切到其中一个时对另一个子视图报误告警
+        if (state.route === 'wa-templates') {
+          if (state.tplSubTab === 'editor' && a.anchor === '#tpl-list-card') return;
+          if (state.tplSubTab === 'list' && (a.anchor === '#tpl-category-box' || a.anchor === '#tpl-var-btns-box')) return;
+        }
+        const host = document.querySelector(a.anchor);
+        if (!host) {
+          console.warn('[annotation] anchor 未命中:', a.id, a.anchor);
+          return;
+        }
+        host.classList.add('prd-anno-host');
+        const idx = anchorCountMap[a.anchor] || 0;
+        anchorCountMap[a.anchor] = idx + 1;
+
+        const badge = document.createElement('span');
+        badge.className = 'prd-anno-badge' + (state.activeAnnoId === a.id ? ' is-active' : '');
+        badge.style.right = (-9 + idx * 26) + 'px';
+        badge.textContent = a.id;
+        badge.dataset.annoId = a.id;
+        badge.onclick = (e) => {
+          e.stopPropagation();
+          if (state.activeAnnoId === a.id) {
+            closePopover();
+          } else {
+            openPopoverForBadge(a, badge);
+          }
+        };
+        host.appendChild(badge);
+      });
+    }
+
+    function openPopoverForBadge(anno, badgeEl) {
+      state.activeAnnoId = anno.id;
+      document.querySelectorAll('.prd-anno-badge').forEach(b => {
+        b.classList.toggle('is-active', Number(b.dataset.annoId) === anno.id);
+      });
+      const pop = document.getElementById('anno-popover');
+      document.getElementById('anno-pop-title').textContent = `${anno.id}. ${anno.title}`;
+      document.getElementById('anno-pop-logic').textContent = anno.logic;
+      pop.classList.remove('hidden');
+
+      const r = badgeEl.getBoundingClientRect();
+      const popWidth = 350;
+      let left = r.right - popWidth;
+      if (left < 16) left = 16;
+      if (left + popWidth > window.innerWidth - 16) left = window.innerWidth - popWidth - 16;
+      let top = r.bottom + 8;
+      if (top + 180 > window.innerHeight) top = Math.max(52, r.top - 170);
+
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }
+
+    function closePopover() {
+      state.activeAnnoId = null;
+      document.getElementById('anno-popover').classList.add('hidden');
+      document.querySelectorAll('.prd-anno-badge').forEach(b => b.classList.remove('is-active'));
+    }
+
+    function toggleSpotMenu(forceVal) {
+      const menu = document.getElementById('spot-menu');
+      const next = typeof forceVal === 'boolean' ? forceVal : menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !next);
+    }
+
+    function jumpToSpot(spotKey) {
+      toggleSpotMenu(false);
+      const sp = NAV_SPOTS.find(s => s.key === spotKey);
+      if (!sp) return;
+      navigateTo(sp.route, { sub: sp.sub });
+      setTimeout(() => {
+        const el = document.querySelector(sp.anchor);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          el.classList.add('spot-highlight');
+          setTimeout(() => el.classList.remove('spot-highlight'), 2100);
+        }
+      }, 60);
+    }
+
+    function toggleComments() {
+      state.commentsOn = !state.commentsOn;
+      if (!state.commentsOn) closePopover();
+      renderReviewControls();
+    }
+
+    function toggleAnnoPanel(forceVal) {
+      state.panelOpen = typeof forceVal === 'boolean' ? forceVal : !state.panelOpen;
+      renderReviewControls();
+    }
+
+    function jumpToAnnotation(id) {
+      const a = ANNOTATIONS.find(x => x.id === id);
+      if (!a) return;
+      const needSub = (a.page === 'wa-templates' && a.anchor === '#tpl-list-card') ? 'list' : 'editor';
+      navigateTo(a.page, { sub: needSub });
+      setTimeout(() => {
+        const host = document.querySelector(a.anchor);
+        if (host) {
+          host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          host.classList.add('spot-highlight');
+          setTimeout(() => host.classList.remove('spot-highlight'), 2100);
+        }
+        const badge = document.querySelector(`.prd-anno-badge[data-anno-id="${a.id}"]`);
+        if (badge) openPopoverForBadge(a, badge);
+      }, 80);
+    }
+
+    function toggleChannelModal(show) {
+      document.getElementById('modal-channel-picker').classList.toggle('hidden', !show);
+    }
+
+    // =========================================================================
+    // 6. 主渲染入口 & URL 参数深链支持（?spot=xxx&comments=1）
+    // =========================================================================
+    function renderAll() {
+      renderSidebar();
+      const container = document.getElementById('page-container');
+      if (state.route === 'campaign-create') container.innerHTML = renderCampaignCreate();
+      else if (state.route === 'campaign-report') container.innerHTML = renderCampaignReport();
+      else if (state.route === 'wa-settings') container.innerHTML = renderWaSettings();
+      else if (state.route === 'wa-templates') container.innerHTML = renderWaTemplates();
+      else if (state.route === 'wa-flow') container.innerHTML = renderWaFlow();
+      else if (state.route === 'wa-consent-bill') container.innerHTML = renderWaConsentAndBilling();
+      renderReviewControls();
+    }
+
+    document.addEventListener('click', (e) => {
+      const spotWrap = document.getElementById('spot-dropdown-wrap');
+      if (spotWrap && !spotWrap.contains(e.target)) toggleSpotMenu(false);
+      const pop = document.getElementById('anno-popover');
+      if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.classList.contains('prd-anno-badge')) {
+        closePopover();
+      }
+    });
+
+    document.getElementById('main-scroll').addEventListener('scroll', () => {
+      if (state.activeAnnoId) closePopover();
+    });
+
+    // 初始化读取 URL 参数 ?spot=<key>&comments=1
+    (function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const spotKey = params.get('spot');
+      if (spotKey) {
+        const sp = NAV_SPOTS.find(s => s.key === spotKey);
+        if (sp) {
+          state.route = sp.route;
+          if (sp.sub) state.tplSubTab = sp.sub;
+        }
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
