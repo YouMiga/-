@@ -1948,57 +1948,49 @@
             <div>
               <div class="text-[14px] font-semibold text-[#21202A] mb-2.5">用户列表</div>
               <div class="overflow-x-auto border border-[#EFEFF4] rounded-[6px]">
-                <table class="w-full arco-table whitespace-nowrap text-[12.5px]">
+                <table class="w-full arco-table whitespace-nowrap text-[12px]">
                   <thead>
                     <tr>
-                      <th>邮箱</th>
-                      <th>电话</th>
-                      <th>姓</th>
-                      <th>名</th>
-                      <th>国家</th>
-                      <th>邮件订阅状态</th>
-                      <th>短信订阅状态</th>
-                      <th style="background:#F3F1FF; color:#513EFF;">WhatsApp订阅状态 · NEW</th>
-                      <th>首次活跃(GMT-05:00)</th>
-                      <th>最后活跃(GMT-05:00)</th>
+                      <th style="padding:10px 10px;">邮箱</th>
+                      <th style="padding:10px 10px;">电话</th>
+                      <th style="padding:10px 10px;">姓 / 名</th>
+                      <th style="padding:10px 10px;">国家</th>
+                      <th style="padding:10px 10px;">邮件订阅状态</th>
+                      <th style="padding:10px 10px;">短信订阅状态</th>
+                      <th style="padding:10px 10px; background:#F3F1FF; color:#513EFF;">WhatsApp订阅状态 · NEW</th>
+                      <th style="padding:10px 10px;">首次活跃(GMT-05:00)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td>emma.brown@example.co.uk</td>
-                      <td>+44 7700 900123</td>
-                      <td>Brown</td>
-                      <td>Emma</td>
-                      <td>GB</td>
-                      <td>已订阅</td>
-                      <td>已订阅</td>
-                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] font-medium">已订阅</span></td>
-                      <td>2026-10-12 09:15:20</td>
-                      <td>2026-12-28 14:22:08</td>
+                      <td style="padding:10px;">emma.brown@example.co.uk</td>
+                      <td style="padding:10px;">+44 7700 900123</td>
+                      <td style="padding:10px;">Brown Emma</td>
+                      <td style="padding:10px;">GB</td>
+                      <td style="padding:10px;">已订阅</td>
+                      <td style="padding:10px;">已订阅</td>
+                      <td style="padding:10px; background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] font-medium">已订阅</span></td>
+                      <td style="padding:10px;">2026-10-12 09:15:20</td>
                     </tr>
                     <tr>
-                      <td>liam.wilson@example.com.au</td>
-                      <td>+61 412 345 678</td>
-                      <td>Wilson</td>
-                      <td>Liam</td>
-                      <td>AU</td>
-                      <td>未订阅</td>
-                      <td>已订阅</td>
-                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#F2F3F5] text-[#4E5969]">未订阅</span></td>
-                      <td>2026-11-03 18:40:11</td>
-                      <td>2026-12-27 20:10:04</td>
+                      <td style="padding:10px;">liam.wilson@example.com.au</td>
+                      <td style="padding:10px;">+61 412 345 678</td>
+                      <td style="padding:10px;">Wilson Liam</td>
+                      <td style="padding:10px;">AU</td>
+                      <td style="padding:10px;">未订阅</td>
+                      <td style="padding:10px;">已订阅</td>
+                      <td style="padding:10px; background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#F2F3F5] text-[#4E5969]">未订阅</span></td>
+                      <td style="padding:10px;">2026-11-03 18:40:11</td>
                     </tr>
                     <tr>
-                      <td>sofia.muller@example.de</td>
-                      <td>+49 151 23456789</td>
-                      <td>Muller</td>
-                      <td>Sofia</td>
-                      <td>DE</td>
-                      <td>已订阅</td>
-                      <td>已订阅</td>
-                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#FFF4F5] text-[#F53F3F] font-medium">取消订阅（STOP 保护）</span></td>
-                      <td>2026-09-21 11:02:45</td>
-                      <td>2026-12-29 08:30:19</td>
+                      <td style="padding:10px;">sofia.muller@example.de</td>
+                      <td style="padding:10px;">+49 151 23456789</td>
+                      <td style="padding:10px;">Muller Sofia</td>
+                      <td style="padding:10px;">DE</td>
+                      <td style="padding:10px;">已订阅</td>
+                      <td style="padding:10px;">已订阅</td>
+                      <td style="padding:10px; background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#FFF4F5] text-[#F53F3F] font-medium">取消订阅（STOP 保护）</span></td>
+                      <td style="padding:10px;">2026-09-21 11:02:45</td>
                     </tr>
                   </tbody>
                 </table>
@@ -2081,7 +2073,7 @@
               </div>
 
               <!-- 1:1 现役 BillSetting 真实 7 列表格（账单编号 / 账单周期 / 业务 / 币种 / 账单状态 / 更新时间 / 操作） -->
-              <div id="bill-real-table" class="border border-[#EFEFF4] rounded-[6px] overflow-hidden">
+              <div id="bill-real-table" class="border border-[#EFEFF4] rounded-[6px]">
                 <table class="w-full arco-table tabular-nums">
                   <thead>
                     <tr>
