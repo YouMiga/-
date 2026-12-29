@@ -470,7 +470,7 @@
       activeAnnoId: null,
       modalTypeIdx: 5,
 
-      // 设置 -> WhatsApp设置：'active' | 'unauth' | 'auth_modal' | 'verify_phone' | 'unverified' | 'restricted'
+      // 设置 -> WhatsApp设置：'active' | 'unauth' | 'auth_modal' | 'meta_popup' | 'verify_phone' | 'unverified' | 'restricted'
       waAuthMode: 'active',
       waChinaMainland: false,
       waVerifyMethod: 'voice',
@@ -586,29 +586,32 @@
     function renderWaSettings() {
       const tabs = ['邮件设置', '发件人域名验证', 'UTM设置', '品牌资产', '字体管理', '短信管理', '对账管理', '商品管理', '退订页面管理', 'WhatsApp设置'];
       const mode = state.waAuthMode;
-      const isUnauth = mode === 'unauth' || mode === 'auth_modal';
+      const isUnauth = mode === 'unauth' || mode === 'auth_modal' || mode === 'meta_popup';
       const isAuthModal = mode === 'auth_modal';
+      const isMetaPopup = mode === 'meta_popup';
       const isVerifyPhone = mode === 'verify_phone';
       const isUnverified = mode === 'unverified';
       const isRestricted = mode === 'restricted';
 
       const modeBtns = [
-        { k: 'unauth',       label: '未授权态' },
-        { k: 'auth_modal',   label: '点授权·主体确认弹窗' },
-        { k: 'verify_phone', label: '手机验证码弹窗' },
-        { k: 'unverified',   label: '待企业验证态' },
-        { k: 'active',       label: '已集成正常态' },
-        { k: 'restricted',   label: 'WABA受限告警态' }
+        { k: 'unauth',       label: '1.未授权态' },
+        { k: 'auth_modal',   label: '2.主体确认弹窗' },
+        { k: 'meta_popup',   label: '3.Meta第三方窗' },
+        { k: 'verify_phone', label: '4.手机验证弹窗' },
+        { k: 'unverified',   label: '5.待企业验证' },
+        { k: 'active',       label: '6.已集成正常' },
+        { k: 'restricted',   label: '7.受限告警' }
       ];
 
       return `
         <div class="relative">
           <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
             <h1 class="text-[20px] font-semibold text-[#21202A]">设置</h1>
-            <div class="flex items-center gap-1.5 text-[12px] flex-wrap">
-              <span class="text-[#7C7B85]">入驻状态演示切换：</span>
+            <!-- 醒目虚线琥珀色框：与正式产品 UI 视觉隔离，防止前端误开发 -->
+            <div class="flex items-center gap-1.5 text-[11.5px] flex-wrap px-2.5 py-1.5 rounded-[6px] border border-dashed border-amber-400 bg-amber-50/80">
+              <span class="px-1.5 py-0.5 rounded bg-amber-400/90 text-slate-900 font-semibold text-[10.5px]">仅评审演示 · 无需开发</span>
               ${modeBtns.map(b => `
-                <button onclick="state.waAuthMode='${b.k}';renderAll()" class="px-2.5 py-1 rounded ${mode === b.k ? (b.k === 'restricted' ? 'bg-[#F53F3F] text-white' : b.k === 'unverified' ? 'bg-[#FF7D00] text-white' : 'bg-[#513EFF] text-white') : 'bg-white border border-[#E5E6EB] text-[#4E5969] hover:border-[#513EFF]'}">${b.label}</button>
+                <button onclick="state.waAuthMode='${b.k}';renderAll()" class="px-2 py-0.5 rounded transition-colors ${mode === b.k ? (b.k === 'restricted' ? 'bg-[#F53F3F] text-white font-medium' : b.k === 'unverified' ? 'bg-[#FF7D00] text-white font-medium' : 'bg-slate-800 text-white font-medium') : 'bg-white border border-amber-200 text-slate-700 hover:border-amber-500'}">${b.label}</button>
               `).join('')}
             </div>
           </div>
@@ -819,7 +822,48 @@
                 </div>
                 <div class="px-6 py-3.5 border-t border-[#EFEFF4] flex justify-end gap-2.5">
                   <button onclick="state.waAuthMode='unauth';renderAll()" class="arco-btn-secondary">取消</button>
-                  <button onclick="state.waAuthMode='verify_phone';renderAll()" class="arco-btn-primary">前往 Meta 授权</button>
+                  <button onclick="state.waAuthMode='meta_popup';renderAll()" class="arco-btn-primary">前往 Meta 授权</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${isMetaPopup ? `
+            <!-- 第三方 Meta 官方托管弹窗占位示意（虚线+黄色横条明确标注：前端无需开发界面） -->
+            <div class="fixed inset-0 z-[150] bg-black/40 flex items-center justify-center p-4">
+              <div class="bg-white rounded-[10px] w-[520px] shadow-2xl border-2 border-dashed border-amber-400 overflow-hidden">
+                <!-- 醒目免开发声明条 -->
+                <div class="px-4 py-2 bg-amber-100 border-b border-dashed border-amber-300 flex items-center justify-between text-[12px] text-amber-900 font-semibold">
+                  <span>🔗 第三方托管窗口 · 前端无需开发此界面（仅调用 FB.login 唤起）</span>
+                  <button onclick="state.waAuthMode='unauth';renderAll()" class="text-amber-800 hover:text-black text-[16px] leading-none">×</button>
+                </div>
+
+                <!-- 模拟 Meta 蓝色标题栏 -->
+                <div class="px-6 py-3.5 bg-[#1877F2] text-white flex items-center justify-between">
+                  <div class="font-semibold text-[15px]">Meta · WhatsApp 嵌入式注册窗口</div>
+                  <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded">facebook.com 托管</span>
+                </div>
+
+                <div class="px-6 py-5 space-y-3 text-[13px] text-[#4E5969]">
+                  <div class="text-[#21202A] font-medium">商家在此官方弹窗内依次完成（当前主体：${state.waChinaMainland ? '<span class="text-[#B26A00]">中国大陆注册企业</span>' : '<span class="text-[#513EFF]">海外 / 港澳台注册企业</span>'}）：</div>
+                  <ol class="list-decimal pl-5 space-y-1.5 text-[12.5px] leading-relaxed">
+                    <li>登录 Facebook 个人号，选择或新建 Meta 企业组合（BM）；</li>
+                    <li>新建或选择该店铺专属的 WhatsApp 商业账户（WABA）；</li>
+                    <li>填写品牌显示名称并绑定一个未注册过 WA 的发送手机号；</li>
+                    ${state.waChinaMainland
+                      ? '<li><strong>完成页出现「通过支付宝验证」时</strong>，法人扫码 30 秒完成大陆企业核验（或跳过后回后台联系客服补审）。</li>'
+                      : '<li>确认权限并点击完成，弹窗自动关闭并回调授权码给 CartSee。</li>'}
+                  </ol>
+                </div>
+
+                <!-- 演示专用模拟回调按钮区 -->
+                <div class="px-5 py-3.5 bg-amber-50/70 border-t border-dashed border-amber-300 space-y-2">
+                  <div class="text-[11px] font-semibold text-amber-900">仅评审演示 · 模拟 Meta 弹窗关闭后的 3 种回流结果（无需开发）：</div>
+                  <div class="flex items-center justify-end gap-2 flex-wrap">
+                    <button onclick="state.waAuthMode='verify_phone';renderAll()" class="h-[30px] px-3 rounded border border-amber-400 bg-white text-[12px] text-slate-800 hover:bg-amber-50">模拟：需手机验证</button>
+                    <button onclick="state.waAuthMode='unverified';renderAll()" class="h-[30px] px-3 rounded border border-amber-400 bg-white text-[12px] text-slate-800 hover:bg-amber-50">模拟：跳过支付宝(待验证)</button>
+                    <button onclick="state.waAuthMode='active';renderAll()" class="h-[30px] px-3 rounded bg-slate-800 text-white text-[12px] hover:bg-slate-700">模拟：直接激活完成</button>
+                  </div>
                 </div>
               </div>
             </div>
