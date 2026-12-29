@@ -411,8 +411,8 @@
 
     const ANNOTATIONS = [
       // 设置 -> WhatsApp设置 (3.2.2)
-      { id: 1, page: 'wa-settings', anchor: '#set-auth-banner', title: '易诺异步 5 步入驻、verify_phone 验证码、大陆主体勾选与未认证拦截',
-        logic: '基于现役 WhatsAppSetting/index.tsx 改造（一期仅做 cloud_api，不做 App 共存）：① 删除老代码写死的 appId/config_id/Twilio solutionID，改为动态拉取易诺 embedded-signup-config 并同步触发 FB.login + onboardings，乱序上报 exchange-code & report-session 后轮询进度；② 遇 next_action=verify_phone 弹出手机验证码弹窗（大陆优先语音）；③ 仅中文界面展示默认不勾选的「企业注册地为中国大陆（不含港澳台）」复选框（英文界面隐藏，传 china_registered=false），一期不做营业执照上传页；④ 新增「刷新状态」+ XXL-JOB 巡检替代原 Twilio senderStatusCallback；当 business_verification_status != verified 时展示黄色阻断条且拦截外发（不可仅看 status=active）。' },
+      { id: 1, page: 'wa-settings', anchor: '#set-auth-banner', title: '易诺异步 5 步入驻、前置主体确认弹窗、verify_phone 验证码与未认证拦截',
+        logic: '基于现役 WhatsAppSetting/index.tsx 改造（一期仅做 cloud_api，不做 App 共存）：① 删除老代码写死的 appId/config_id/Twilio solutionID，改为动态拉取易诺 embedded-signup-config；② 中文界面点击「授权集成」先弹轻量确认弹窗（二选一：海外/港澳台注册企业[默认，china_registered=false] vs 中国大陆注册企业[china_registered=true，支持支付宝快速认证]），点击弹窗内「前往 Meta 授权」时同步唤起 FB.login + 并行发起 onboardings（英文界面免弹窗直接开 FB.login）；③ 乱序上报 exchange-code & report-session 并轮询，遇 verify_phone 弹手机验证码弹窗；④ 新增「刷新状态」+ XXL-JOB 巡检替代原 Twilio senderStatusCallback；business_verification_status != verified 时黄条阻断发信。' },
       { id: 2, page: 'wa-settings', anchor: '#set-smart-section', title: '独立智能发送间隔（t_company.whatsapp_interval）',
         logic: '对齐 PRD 3.2.2：修复老代码错读邮件 emailInterval 的问题，新增独立字段 whatsapp_interval（默认 16 小时，范围 1～720 小时）。仅作用于开启智能发送的营销类消息，交易通知（Utility）节点默认关闭智能发送。' },
       { id: 3, page: 'wa-settings', anchor: '#set-attr-section', title: '对齐 Klaviyo 的独立归因设置（同 WebPushSetting 规范）',
@@ -470,7 +470,7 @@
       activeAnnoId: null,
       modalTypeIdx: 5,
 
-      // 设置 -> WhatsApp设置：'active' | 'unauth' | 'verify_phone' | 'unverified' | 'restricted'
+      // 设置 -> WhatsApp设置：'active' | 'unauth' | 'auth_modal' | 'verify_phone' | 'unverified' | 'restricted'
       waAuthMode: 'active',
       waChinaMainland: false,
       waVerifyMethod: 'voice',
@@ -586,13 +586,15 @@
     function renderWaSettings() {
       const tabs = ['邮件设置', '发件人域名验证', 'UTM设置', '品牌资产', '字体管理', '短信管理', '对账管理', '商品管理', '退订页面管理', 'WhatsApp设置'];
       const mode = state.waAuthMode;
-      const isUnauth = mode === 'unauth';
+      const isUnauth = mode === 'unauth' || mode === 'auth_modal';
+      const isAuthModal = mode === 'auth_modal';
       const isVerifyPhone = mode === 'verify_phone';
       const isUnverified = mode === 'unverified';
       const isRestricted = mode === 'restricted';
 
       const modeBtns = [
-        { k: 'unauth',       label: '未授权态(大陆勾选)' },
+        { k: 'unauth',       label: '未授权态' },
+        { k: 'auth_modal',   label: '点授权·主体确认弹窗' },
         { k: 'verify_phone', label: '手机验证码弹窗' },
         { k: 'unverified',   label: '待企业验证态' },
         { k: 'active',       label: '已集成正常态' },
@@ -654,7 +656,7 @@
                   <div class="text-right shrink-0">
                     <div class="flex items-center justify-end gap-2.5 mb-2">
                       ${isUnauth ? `
-                        <button onclick="state.waAuthMode='verify_phone';renderAll()" class="arco-btn-primary h-[36px] px-5 text-[14px]">授权集成</button>
+                        <button onclick="state.waAuthMode='auth_modal';renderAll()" class="arco-btn-primary h-[36px] px-5 text-[14px]">授权集成</button>
                       ` : isVerifyPhone ? `
                         <button disabled class="h-[36px] px-5 rounded-[4px] text-[14px] text-white cursor-not-allowed" style="background:#948BFF;">授权中</button>
                       ` : `
@@ -672,21 +674,9 @@
                         <div>账户状态：${isRestricted ? '<span class="text-[#F53F3F] font-medium">已受限</span>' : isUnverified ? '<span class="text-[#FF7D00] font-medium">待企业验证</span>' : '已授权'}</div>
                         <div>WABA账户名称：cartsee-app-test-store</div>
                       </div>
-                    ` : `
-                      <label class="inline-flex items-center gap-1.5 cursor-pointer text-[12.5px] text-[#4E5969]" title="仅适用于中国大陆营业执照企业（不含港澳台），勾选后可在 Meta 窗口通过支付宝快速完成企业验证">
-                        <input type="checkbox" ${state.waChinaMainland ? 'checked' : ''} onchange="state.waChinaMainland=this.checked;renderAll()" class="accent-[#513EFF]" />
-                        <span>中国大陆注册企业（不含港澳台）</span>
-                        <span class="w-3.5 h-3.5 rounded-full border border-[#C9CDD4] text-[#86909C] text-[10px] grid place-items-center">?</span>
-                      </label>
-                    `}
+                    ` : ''}
                   </div>
                 </div>
-
-                ${isUnauth && state.waChinaMainland ? `
-                  <div class="pt-2 border-t border-[#ECECF2] text-[12px] text-[#7A4F01]">
-                    提示：授权完成页出现「通过支付宝验证」时请勿关闭窗口，法人扫码约 30 秒即可完成企业验证。
-                  </div>
-                ` : ''}
               </div>
 
               <!-- 1:1 还原 WhatsApp发送账号管理 表格（清爽 4 列） -->
@@ -789,6 +779,51 @@
               </div>
             </div>
           </div>
+
+          ${isAuthModal ? `
+            <!-- 点击「授权集成」后弹出的轻量主体确认弹窗（仅中文界面出现，英文界面直接进 Meta 授权） -->
+            <div class="fixed inset-0 z-[150] bg-black/35 flex items-center justify-center p-4">
+              <div class="bg-white rounded-[8px] w-[480px] shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#EFEFF4] flex items-center justify-between">
+                  <span class="text-[16px] font-semibold text-[#21202A]">授权集成 WhatsApp</span>
+                  <button onclick="state.waAuthMode='unauth';renderAll()" class="text-[#86909C] hover:text-[#21202A] text-[18px]">×</button>
+                </div>
+                <div class="px-6 py-5 space-y-3.5 text-[13.5px]">
+                  <div class="text-[#4E5969]">请选择您的企业营业执照注册地，以便匹配更顺畅的 Meta 企业验证方式：</div>
+
+                  <label onclick="state.waChinaMainland=false;renderAll()" class="block p-3.5 rounded-[6px] border cursor-pointer transition-colors ${!state.waChinaMainland ? 'border-[#513EFF] bg-[#F7F6FF]' : 'border-[#E5E6EB] hover:border-[#C9CDD4]'}">
+                    <div class="flex items-start gap-2.5">
+                      <input type="radio" name="wa_entity_region" ${!state.waChinaMainland ? 'checked' : ''} class="mt-1 accent-[#513EFF]" />
+                      <div>
+                        <div class="font-medium text-[#21202A]">海外 / 港澳台注册企业</div>
+                        <div class="text-[12px] text-[#7C7B85] mt-0.5">适用于香港商业登记证（BR/CI）及海外公司，走标准 Meta 授权流程。</div>
+                      </div>
+                    </div>
+                  </label>
+
+                  <label onclick="state.waChinaMainland=true;renderAll()" class="block p-3.5 rounded-[6px] border cursor-pointer transition-colors ${state.waChinaMainland ? 'border-[#513EFF] bg-[#F7F6FF]' : 'border-[#E5E6EB] hover:border-[#C9CDD4]'}">
+                    <div class="flex items-start gap-2.5">
+                      <input type="radio" name="wa_entity_region" ${state.waChinaMainland ? 'checked' : ''} class="mt-1 accent-[#513EFF]" />
+                      <div>
+                        <div class="font-medium text-[#21202A]">中国大陆注册企业（不含港澳台）</div>
+                        <div class="text-[12px] text-[#7C7B85] mt-0.5">支持在 Meta 窗口内使用法人支付宝约 30 秒快速完成企业认证，审核通过率更高。</div>
+                      </div>
+                    </div>
+                  </label>
+
+                  ${state.waChinaMainland ? `
+                    <div class="p-3 rounded-[4px] bg-[#FFF9EB] border border-[#FFE1A8] text-[12px] text-[#7A4F01]">
+                      提示：请提前准备营业执照注册号与法人身份证号；在 Meta 授权完成页出现「通过支付宝验证」时<strong>请勿关闭窗口</strong>，法人扫码即可完成。
+                    </div>
+                  ` : ''}
+                </div>
+                <div class="px-6 py-3.5 border-t border-[#EFEFF4] flex justify-end gap-2.5">
+                  <button onclick="state.waAuthMode='unauth';renderAll()" class="arco-btn-secondary">取消</button>
+                  <button onclick="state.waAuthMode='verify_phone';renderAll()" class="arco-btn-primary">前往 Meta 授权</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
 
           ${isVerifyPhone ? `
             <!-- 手机验证码弹窗（纯商家视角人话） -->
