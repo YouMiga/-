@@ -700,24 +700,21 @@
                     <tr>
                       <th>WhatsApp号码</th>
                       <th>WhatsApp昵称</th>
-                      <th>质量评级</th>
                       <th>状态</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${isUnauth ? `
-                      <tr><td colspan="4" class="text-center py-8 text-[#86909C]">暂无发送账号，请先完成授权集成</td></tr>
+                      <tr><td colspan="3" class="text-center py-8 text-[#86909C]">暂无发送账号，请先完成授权集成</td></tr>
                     ` : `
                       <tr>
                         <td>+44 7700 900412</td>
                         <td>Aowei Official</td>
-                        <td><span class="text-[#00B42A] font-medium">● 高</span></td>
                         <td>${isUnverified ? '<span class="text-[#FF7D00]">待企业验证</span>' : '<span class="text-[#00B42A]">正常</span>'}</td>
                       </tr>
                       <tr>
                         <td>+1 647-555-0198</td>
                         <td>Aowei North America</td>
-                        <td><span class="text-[#FF7D00] font-medium">● 中</span></td>
                         <td>${isUnverified ? '<span class="text-[#FF7D00]">待企业验证</span>' : '<span class="text-[#00B42A]">正常</span>'}</td>
                       </tr>
                     `}
