@@ -411,8 +411,8 @@
 
     const ANNOTATIONS = [
       // 设置 -> WhatsApp设置 (3.2.2)
-      { id: 1, page: 'wa-settings', anchor: '#set-auth-banner', title: '易诺 Embedded Signup 授权与多号码展示',
-        logic: '基于现役 WhatsAppSetting/index.tsx 改造：1 个店铺（company_id）自动对应创建 1 个易诺租户（yino_tenant_id）；前端拉取易诺 app_id/config_id 唤起 FB.login（需将 test3.app.cartsee.com 及生产域名配入易诺 Meta JS SDK 白名单）。新增「刷新状态」按钮，WABA 账户信息独立存储，修复老代码无发件人时读列表第 1 条为空的问题。' },
+      { id: 1, page: 'wa-settings', anchor: '#set-auth-banner', title: '易诺异步 5 步入驻、verify_phone 验证码、大陆主体勾选与未认证拦截',
+        logic: '基于现役 WhatsAppSetting/index.tsx 改造（一期仅做 cloud_api，不做 App 共存）：① 删除老代码写死的 appId/config_id/Twilio solutionID，改为动态拉取易诺 embedded-signup-config 并同步触发 FB.login + onboardings，乱序上报 exchange-code & report-session 后轮询进度；② 遇 next_action=verify_phone 弹出手机验证码弹窗（大陆优先语音）；③ 仅中文界面展示默认不勾选的「企业注册地为中国大陆（不含港澳台）」复选框（英文界面隐藏，传 china_registered=false），一期不做营业执照上传页；④ 新增「刷新状态」+ XXL-JOB 巡检替代原 Twilio senderStatusCallback；当 business_verification_status != verified 时展示黄色阻断条且拦截外发（不可仅看 status=active）。' },
       { id: 2, page: 'wa-settings', anchor: '#set-smart-section', title: '独立智能发送间隔（t_company.whatsapp_interval）',
         logic: '对齐 PRD 3.2.2：修复老代码错读邮件 emailInterval 的问题，新增独立字段 whatsapp_interval（默认 16 小时，范围 1～720 小时）。仅作用于开启智能发送的营销类消息，交易通知（Utility）节点默认关闭智能发送。' },
       { id: 3, page: 'wa-settings', anchor: '#set-attr-section', title: '对齐 Klaviyo 的独立归因设置（同 WebPushSetting 规范）',
@@ -470,8 +470,10 @@
       activeAnnoId: null,
       modalTypeIdx: 5,
 
-      // 设置 -> WhatsApp设置
-      waRestricted: false,
+      // 设置 -> WhatsApp设置：'active' | 'unauth' | 'verify_phone' | 'unverified' | 'restricted'
+      waAuthMode: 'active',
+      waChinaMainland: false,
+      waVerifyMethod: 'voice',
       smartHours: 16,
       clickDays: 5,
       readOpen: true,
@@ -582,67 +584,110 @@
 
     // ----------------- 页面 1：设置 → WhatsApp设置（src/pages/account/WhatsAppSetting） -----------------
     function renderWaSettings() {
-      const tabs = ['邮件设置', '发件人域名验证', 'UTM设置', '品牌资产', '字体管理', '短信管理', '对账管理', '商品管理', 'WebPush设置', 'AppPush设置', 'WhatsApp设置'];
+      const tabs = ['邮件设置', '发件人域名验证', 'UTM设置', '品牌资产', '字体管理', '短信管理', '对账管理', '商品管理', '退订页面管理', 'WhatsApp设置'];
+      const mode = state.waAuthMode;
+      const isUnauth = mode === 'unauth';
+      const isVerifyPhone = mode === 'verify_phone';
+      const isUnverified = mode === 'unverified';
+      const isRestricted = mode === 'restricted';
+
+      const modeBtns = [
+        { k: 'unauth',       label: '未授权态(大陆勾选)' },
+        { k: 'verify_phone', label: '手机验证码弹窗' },
+        { k: 'unverified',   label: '待企业验证态' },
+        { k: 'active',       label: '已集成正常态' },
+        { k: 'restricted',   label: 'WABA受限告警态' }
+      ];
+
       return `
-        <div>
-          <div class="flex items-center justify-between mb-4">
+        <div class="relative">
+          <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
             <h1 class="text-[20px] font-semibold text-[#21202A]">设置</h1>
-            <div class="flex items-center gap-2 text-[12px]">
-              <span class="text-[#7C7B85]">授权状态演示切换：</span>
-              <button onclick="state.waRestricted=false;renderAll()" class="px-2.5 py-1 rounded ${!state.waRestricted ? 'bg-[#513EFF] text-white' : 'bg-white border border-[#E5E6EB] text-[#4E5969]'}">已集成正常态</button>
-              <button onclick="state.waRestricted=true;renderAll()" class="px-2.5 py-1 rounded ${state.waRestricted ? 'bg-[#F53F3F] text-white' : 'bg-white border border-[#E5E6EB] text-[#4E5969]'}">WABA受限告警态</button>
+            <div class="flex items-center gap-1.5 text-[12px] flex-wrap">
+              <span class="text-[#7C7B85]">入驻状态演示切换：</span>
+              ${modeBtns.map(b => `
+                <button onclick="state.waAuthMode='${b.k}';renderAll()" class="px-2.5 py-1 rounded ${mode === b.k ? (b.k === 'restricted' ? 'bg-[#F53F3F] text-white' : b.k === 'unverified' ? 'bg-[#FF7D00] text-white' : 'bg-[#513EFF] text-white') : 'bg-white border border-[#E5E6EB] text-[#4E5969] hover:border-[#513EFF]'}">${b.label}</button>
+              `).join('')}
             </div>
           </div>
 
           <div class="arco-card min-h-[700px]">
-            <!-- Arco Tabs 横向标签栏（1:1 还原 src/pages/account/index.tsx） -->
+            <!-- Arco Tabs 横向标签栏（1:1 还原 test3 现役设置页） -->
             <div class="flex items-center border-b border-[#ECECF2] px-6 overflow-x-auto">
               ${tabs.map(t => {
                 const on = t === 'WhatsApp设置';
                 const go = t === '对账管理' ? `onclick="navigateTo('wa-bill-setting')"` : '';
-                return `<div ${go} class="px-4 py-3.5 text-[14px] cursor-pointer whitespace-nowrap relative ${on ? 'text-[#513EFF] font-medium' : 'text-[#4E5969] hover:text-[#21202A]'}">
-                  ${t}
+                return `<div ${go} class="px-4 py-3.5 text-[14px] cursor-pointer whitespace-nowrap relative flex items-center gap-1 ${on ? 'text-[#513EFF] font-medium' : 'text-[#4E5969] hover:text-[#21202A]'}">
+                  <span>${t}</span>
+                  ${t === '退订页面管理' ? '<span class="px-1 py-0 rounded bg-[#FFE8EC] text-[#F53F3F] text-[10px] leading-4">上新</span>' : ''}
                   ${on ? '<span class="absolute bottom-0 left-4 right-4 h-[2px] bg-[#513EFF]"></span>' : ''}
                 </div>`;
               }).join('')}
             </div>
 
-            <div class="p-6 space-y-7">
-              ${state.waRestricted ? `
-                <div class="rounded-[6px] px-4 py-2.5 flex items-center justify-between text-[13.5px]" style="background:#FFF4F5;border:1px solid #FFB1BA;color:#42414A;">
-                  <span><strong class="text-[#F53F3F]">● 账户受限告警：</strong>当前 WABA 企业账户被 Meta 标记为 RESTRICTED（受限），系统已暂停新建群发并触发告警，请前往 Meta 商务管理平台核查申诉。</span>
+            <div class="p-6 space-y-6">
+              ${isUnverified ? `
+                <div class="rounded-[6px] px-4 py-3 flex items-center justify-between text-[13px]" style="background:#FFF9EB;border:1px solid #FFE1A8;color:#7A4F01;">
+                  <span><strong class="text-[#B26A00]">● Meta 企业验证未完成（awaiting_documents）：</strong>当前 WABA 已连接但未通过 Meta 业务验证，<strong>验证通过前发件号码不可发送消息</strong>。如已跳过支付宝验证，请联系客成协助补充营业执照，完成后点击右侧「刷新状态」。</span>
                 </div>
               ` : ''}
 
-              <!-- 1:1 还原老代码 Header Section (#F8F8FAD1 灰底圆角条 + 右侧「已集成」「授权集成成功教程」及 3 行 WABA 信息) -->
-              <div id="set-auth-banner" class="rounded-[8px] px-9 py-5 flex items-center justify-between" style="background:#F8F8FA;">
-                <div class="flex items-center gap-5">
-                  <div class="w-16 h-16 rounded-2xl bg-[#E7FBF0] flex items-center justify-center shrink-0">
-                    <svg width="38" height="38" viewBox="0 0 24 24" fill="#25D366"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.83-.11-.42-.14-.97-.32-1.67-.62-2.94-1.27-4.86-4.23-5.01-4.43-.15-.2-1.2-1.59-1.2-3.04 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1 2.08 1.31 2.38 1.46.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.49.22.57.35.07.12.07.72-.17 1.4z"/></svg>
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-[20px] font-bold text-[#1D2129]">WhatsApp Business</span>
-                      <span class="px-2 py-0.5 rounded text-[11.5px] bg-[#E8FFEA] text-[#00B42A] font-medium">易诺通道 (YinoArk)</span>
+              ${isRestricted ? `
+                <div class="rounded-[6px] px-4 py-2.5 flex items-center justify-between text-[13.5px]" style="background:#FFF4F5;border:1px solid #FFB1BA;color:#42414A;">
+                  <span><strong class="text-[#F53F3F]">● 账户受限告警：</strong>当前 WABA 企业账户被 Meta 标记为 RESTRICTED（受限），系统已暂停新建群发并触发飞书告警，请前往 Meta 商务管理平台核查申诉。</span>
+                </div>
+              ` : ''}
+
+              <!-- 1:1 还原老代码 Header Section（升级易诺异步入驻 + 大陆主体可选勾 + 刷新状态） -->
+              <div id="set-auth-banner" class="rounded-[8px] px-8 py-5 space-y-3" style="background:#F8F8FA;">
+                <div class="flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-5">
+                    <div class="w-16 h-16 rounded-2xl bg-[#E7FBF0] flex items-center justify-center shrink-0">
+                      <svg width="38" height="38" viewBox="0 0 24 24" fill="#25D366"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm5.79 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.83-.11-.42-.14-.97-.32-1.67-.62-2.94-1.27-4.86-4.23-5.01-4.43-.15-.2-1.2-1.59-1.2-3.04 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1 2.08 1.31 2.38 1.46.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.49.22.57.35.07.12.07.72-.17 1.4z"/></svg>
                     </div>
-                    <div class="text-[14px] text-[#999999] mt-1">请授权集成您的WhatsApp（支持嵌入式开号与增量绑定发送号码）</div>
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[20px] font-bold text-[#1D2129]">WhatsApp Business</span>
+                        <span class="px-2 py-0.5 rounded text-[11.5px] bg-[#E8FFEA] text-[#00B42A] font-medium">易诺通道 · Cloud API</span>
+                      </div>
+                      <div class="text-[13.5px] text-[#7C7B85] mt-1">1 店铺对应 1 个易诺租户与 1 个 WABA（下挂 1～N 发送号码）；动态拉取易诺 Meta 嵌入式注册配置，遇 verify_phone 自动弹手机验证。</div>
+                    </div>
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    <div class="flex items-center justify-end gap-2.5 mb-2">
+                      ${isUnauth ? `
+                        <button onclick="state.waAuthMode='verify_phone';renderAll()" class="arco-btn-primary h-[36px] px-5 text-[14px]">授权集成</button>
+                      ` : isVerifyPhone ? `
+                        <button disabled class="h-[36px] px-5 rounded-[4px] text-[14px] text-white cursor-not-allowed" style="background:#948BFF;">授权中（待手机验证）</button>
+                      ` : `
+                        <button disabled class="h-[36px] px-5 rounded-[4px] text-[14px] text-white cursor-not-allowed" style="background:#C5C4CE;">已集成</button>
+                        <button class="arco-btn-default h-[36px]">↻ 刷新状态</button>
+                      `}
+                      <button class="arco-btn-outline h-[36px]">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h7a3 3 0 013 3v13a2 2 0 00-2-2H2V4zm20 0h-7a3 3 0 00-3 3v13a2 2 0 012-2h8V4z"/></svg>
+                        <span>授权集成成功教程</span>
+                      </button>
+                    </div>
+                    ${!isUnauth ? `
+                      <div class="text-[12px] leading-[20px]" style="color:#9090AA;">
+                        <div>WABA账户ID：1011637805011823</div>
+                        <div>账户与企业验证：${isRestricted ? '<span class="text-[#F53F3F] font-medium">受限 (RESTRICTED)</span>' : isUnverified ? '<span class="text-[#FF7D00] font-medium">已激活 · 待企业验证 (不可发信)</span>' : '<span class="text-[#00B42A] font-medium">已激活 · 企业已验证 (verified)</span>'}</div>
+                        <div>WABA账户名称：cartsee-app-test-store</div>
+                      </div>
+                    ` : '<div class="text-[12px] text-[#9090AA]">未授权（点击后同步打开 Meta 嵌入式注册弹窗）</div>'}
                   </div>
                 </div>
 
-                <div class="text-right">
-                  <div class="flex items-center justify-end gap-3 mb-2">
-                    <button disabled class="h-[36px] px-5 rounded-[4px] text-[14px] text-white cursor-not-allowed" style="background:#C5C4CE;">已集成</button>
-                    <button class="arco-btn-default h-[36px]">↻ 刷新状态</button>
-                    <button class="arco-btn-outline h-[36px]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h7a3 3 0 013 3v13a2 2 0 00-2-2H2V4zm20 0h-7a3 3 0 00-3 3v13a2 2 0 012-2h8V4z"/></svg>
-                      <span>授权集成成功教程</span>
-                    </button>
-                  </div>
-                  <div class="text-[12px] leading-[20px]" style="color:#9090AA;">
-                    <div>WABA账户ID：384920192837412</div>
-                    <div>账户状态：${state.waRestricted ? '<span class="text-[#F53F3F] font-medium">受限 (RESTRICTED)</span>' : '已授权 (APPROVED)'}</div>
-                    <div>WABA账户名称：cartsee-app-test-store</div>
-                  </div>
+                <!-- 仅中文界面展示的大陆主体轻量复选框（默认不勾选；英文界面隐藏，传 china_registered=false） -->
+                <div class="pt-2.5 border-t border-[#ECECF2] flex items-center justify-between flex-wrap gap-2 text-[12.5px]">
+                  <label class="flex items-center gap-2 cursor-pointer text-[#4E5969]">
+                    <input type="checkbox" ${state.waChinaMainland ? 'checked' : ''} onchange="state.waChinaMainland=this.checked;renderAll()" class="accent-[#513EFF]" />
+                    <span>企业注册地为<strong>中国大陆</strong>（不含港澳台；仅中文界面展示，默认不勾，香港/海外主体请勿勾选）</span>
+                  </label>
+                  <span class="text-[12px] ${state.waChinaMainland ? 'text-[#B26A00] font-medium' : 'text-[#86909C]'}">
+                    ${state.waChinaMainland ? '已开启支付宝快速核验（china_registered=true）：弹窗完成页看到「通过支付宝验证」请勿关窗，法人扫码 30 秒完成' : '默认国际标准流程（china_registered=false，不出现支付宝步骤）'}
+                  </span>
                 </div>
               </div>
 
@@ -650,30 +695,37 @@
               <div>
                 <div class="flex items-center justify-between mb-3.5">
                   <h3 class="text-[16px] font-semibold text-[#333333]">WhatsApp发送账号管理</h3>
-                  <button class="arco-btn-outline text-[13px] h-[30px] px-3">＋ 增量授权号码</button>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[12px] text-[#86909C]">支持 XXL-JOB 定时巡检 + 手动刷新同步号码状态（替代原 Twilio 回调）</span>
+                    <button class="arco-btn-outline text-[13px] h-[30px] px-3">＋ 增量授权号码</button>
+                  </div>
                 </div>
                 <table class="w-full arco-table border border-[#EFEFF4] rounded-[4px] overflow-hidden tabular-nums">
                   <thead>
                     <tr>
                       <th>WhatsApp号码</th>
                       <th>WhatsApp昵称</th>
-                      <th>质量评级 / 24h配额</th>
+                      <th>名称审核 / 质量评级</th>
                       <th>状态</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>+44 7700 900412</td>
-                      <td>Aowei Official</td>
-                      <td><span class="text-[#00B42A] font-medium">● 高 (Green)</span> · 100,000 / 24h</td>
-                      <td><span class="text-[#00B42A]">正常</span></td>
-                    </tr>
-                    <tr>
-                      <td>+1 647-555-0198</td>
-                      <td>Aowei North America</td>
-                      <td><span class="text-[#FF7D00] font-medium">● 中 (Yellow)</span> · 10,000 / 24h</td>
-                      <td><span class="text-[#00B42A]">正常</span></td>
-                    </tr>
+                    ${isUnauth ? `
+                      <tr><td colspan="4" class="text-center py-8 text-[#86909C]">暂无发件号码，请先点击上方「授权集成」完成 Meta 嵌入式注册</td></tr>
+                    ` : `
+                      <tr>
+                        <td>+44 7700 900412</td>
+                        <td>Aowei Official</td>
+                        <td><span class="text-[#00B42A]">名称已通过</span> · <span class="text-[#00B42A] font-medium">● 高 (Green)</span> · STANDARD</td>
+                        <td>${isUnverified ? '<span class="text-[#FF7D00]">待企业验证（暂不可发送）</span>' : '<span class="text-[#00B42A]">正常可发送</span>'}</td>
+                      </tr>
+                      <tr>
+                        <td>+1 647-555-0198</td>
+                        <td>Aowei North America</td>
+                        <td><span class="text-[#00B42A]">名称已通过</span> · <span class="text-[#FF7D00] font-medium">● 中 (Yellow)</span> · STANDARD</td>
+                        <td>${isUnverified ? '<span class="text-[#FF7D00]">待企业验证（暂不可发送）</span>' : '<span class="text-[#00B42A]">正常可发送</span>'}</td>
+                      </tr>
+                    `}
                   </tbody>
                 </table>
               </div>
@@ -754,6 +806,47 @@
               </div>
             </div>
           </div>
+
+          ${isVerifyPhone ? `
+            <!-- 易诺 next_action = verify_phone 触发的手机验证码弹窗 -->
+            <div class="fixed inset-0 z-[150] bg-black/35 flex items-center justify-center p-4">
+              <div class="bg-white rounded-[8px] w-[460px] shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#EFEFF4] flex items-center justify-between">
+                  <span class="text-[16px] font-semibold text-[#21202A]">验证 WhatsApp 发送手机号</span>
+                  <button onclick="state.waAuthMode='active';renderAll()" class="text-[#86909C] hover:text-[#21202A] text-[18px]">×</button>
+                </div>
+                <div class="px-6 py-5 space-y-4 text-[13.5px]">
+                  <div class="p-3 rounded bg-[#F5F4FF] text-[12.5px] text-[#4E5969]">
+                    Meta 已受理号段接入（<code class="bg-white px-1 rounded">next_action: verify_phone</code>），请完成号码 <strong>+86 176 3727 0498</strong> 的归属验证以激活发信通道。
+                  </div>
+                  <div>
+                    <div class="text-[#4E5969] mb-1.5">验证码接收方式</div>
+                    <div class="flex items-center gap-6">
+                      <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="radio" name="vp_m" ${state.waVerifyMethod==='sms'?'checked':''} onchange="state.waVerifyMethod='sms';renderAll()" class="accent-[#513EFF]" />
+                        <span>短信验证码 (SMS)</span>
+                      </label>
+                      <label class="flex items-center gap-1.5 cursor-pointer font-medium text-[#21202A]">
+                        <input type="radio" name="vp_m" ${state.waVerifyMethod==='voice'?'checked':''} onchange="state.waVerifyMethod='voice';renderAll()" class="accent-[#513EFF]" />
+                        <span>语音电话 (Voice · 大陆号码优先推荐)</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="text-[#4E5969] mb-1.5">6 位验证码</div>
+                    <div class="flex items-center gap-2.5">
+                      <input type="text" placeholder="请输入 6 位数字验证码" class="arco-input arco-input-white flex-1" />
+                      <button class="arco-btn-outline h-[32px] px-3.5 text-[13px] shrink-0">发送验证码</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="px-6 py-3.5 border-t border-[#EFEFF4] flex justify-end gap-2.5">
+                  <button onclick="state.waAuthMode='active';renderAll()" class="arco-btn-secondary">稍后验证</button>
+                  <button onclick="state.waAuthMode='active';renderAll()" class="arco-btn-primary">提交验证并激活</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
