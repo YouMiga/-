@@ -403,8 +403,10 @@
       { key: 'campaign-step12', n: 4, label: '营销活动 → 创建 WhatsApp 活动（1 设置收件人 & 2 编辑内容·US合规提示）', route: 'campaign-create', sub: 12, anchor: '#camp-step12-wrap' },
       { key: 'campaign-step3',  n: 5, label: '营销活动 → 创建第 3 步：检查并发送（国家×分类预估价格表 & 双模式余额校验）', route: 'campaign-create', sub: 3,  anchor: '#camp-check-price' },
       { key: 'campaign-report', n: 6, label: '营销活动 → 活动详情报表（活动信息已读率Tooltip & 收件人活动 131049 禁重试）', route: 'campaign-report', anchor: '#camp-rep-metrics' },
-      { key: 'wa-flow',         n: 7, label: '营销流程 Flow → 开放订单/物流触发器 + 设置发送WhatsApp抽屉 + 节点数据明细', route: 'wa-flow',         anchor: '#flow-drawer-box' },
-      { key: 'wa-consent-bill', n: 8, label: '订阅工具 / 用户导入 / 用户群下拉修复 & 对账管理（t_bill 月结 WhatsApp 账单）', route: 'wa-consent-bill', anchor: '#bill-tbill-card' }
+      { key: 'wa-flow',           n: 7,  label: '营销流程 Flow → 开放订单/物流触发器 + 设置发送WhatsApp抽屉 + 节点数据明细', route: 'wa-flow',           anchor: '#flow-drawer-box' },
+      { key: 'wa-popup-editor',   n: 8,  label: '订阅工具 → 弹窗编辑器（Phone Number 新增 WhatsApp 订阅渠道勾选）', route: 'wa-popup-editor',   anchor: '#popup-wa-channel' },
+      { key: 'wa-segment-upload', n: 9,  label: '用户群 → 上传用户群（.xlsx 新增 WA 订阅列）& 动态分群字典修复', route: 'wa-segment-upload', anchor: '#upload-wa-col' },
+      { key: 'wa-bill-setting',   n: 10, label: '设置 → 对账管理（BillSetting 真实 7 列新增 WhatsApp 月结账单）', route: 'wa-bill-setting',   anchor: '#bill-real-table' }
     ];
 
     const ANNOTATIONS = [
@@ -446,11 +448,15 @@
       { id: 14, page: 'wa-flow', anchor: '#flow-overview-box', title: 'Flow 节点数据明细：交易通知排除归因展示 --',
         logic: '基于现役 flow/detailed/overview.tsx（并补齐老代码漏掉的点击率/退回率/退订率列，移除 OdsRealtimeEventInfoMapper.xml 中 channel2 != 2 屏蔽）：当节点发送的模板快照为 UTILITY 时，Cartsee订单数与销售额固定展示 --（悬浮说明交易通知不参与营销归因，防止自然复购注水）。' },
 
-      // 订阅同步 & 对账管理 (3.2.3 & 3.2.7)
-      { id: 15, page: 'wa-consent-bill', anchor: '#consent-fix-card', title: '切断 SMS→WA 同步、4 条合规来源与分群下拉修复',
-        logic: '对齐 PRD 3.2.3：删除 ContactService 中短信状态同步覆盖 WA 的代码；仅认 Shopify whatsAppMarketingConsent 双向同步、订阅工具表单勾选、CSV/OpenAPI 导入、STOP/START 入站回复（2=已退订最高优先级不可被日常同步覆盖）；恢复 ES whatsapp_subscribe_status 同步并补齐「用户群」下拉三选项字典。' },
-      { id: 16, page: 'wa-consent-bill', anchor: '#bill-tbill-card', title: 'delivered 幂等计费与「对账管理 / ACMS」月结 WhatsApp 账单',
-        logic: '对齐 PRD 3.2.7：仅收到 delivered（或先到 read）按 t_contact_whatsapp.charged CAS(0->1) 幂等计费 1 次。月结 KA 在 t_company_entity 新增 whatsapp_currency_type，日/月汇总表新增 whatsapp_count & whatsapp_fee，每月 2 日按 BillBizType.WhatsApp 生成 t_bill 账单，在「设置 → 对账管理」与 ACMS 后台支持查看及导出 Excel / Invoice。' }
+      // 订阅工具弹窗 / 用户群上传与分群字典 / 设置→对账管理 (3.2.3 & 3.2.7)
+      { id: 15, page: 'wa-popup-editor', anchor: '#popup-wa-channel', title: '订阅工具弹窗编辑器：Phone Number 组件新增「订阅渠道」多选',
+        logic: '1:1 基于现役 wheel_of_fortune 弹窗编辑器（样式设置 → 表单步骤2 → Phone Number 配置抽屉）扩展：① 新增「订阅渠道」勾选（短信 SMS 默认勾选兼容历史 / WhatsApp 本期新增，至少选 1 项）；② 勾选 WhatsApp 时强制使用「传统采集」（不支持短信一键快捷采集），合规政策文本自动补入 WhatsApp 营销同意声明；③ 买家提交后由 cartsee-form-service /signup 按勾选渠道分别写入 sms_subscribe_status 与 whats_app_subscribe_status=1（并写 144 事件），绝不混写。' },
+      { id: 16, page: 'wa-segment-upload', anchor: '#upload-wa-col', title: '用户群 → 上传用户群：.xlsx 模板新增 WA 订阅列与合规弹窗升级',
+        logic: '对齐现役 user/groupingUpload 与 fenqun-upload ContactExcel.java：在固定 .xlsx 模板第 10 列短信订阅后新增「WhatsApp订阅状态（已订阅/未订阅/取消订阅）」与「WhatsApp订阅/退订时间（GMT+8）」2 列，并在页面用户列表同步展示；复用现役「导入联系人」合规确认弹窗，补充 WhatsApp 授权留存声明；且不覆盖本地已为 2（已退订）的联系人。' },
+      { id: 17, page: 'wa-segment-upload', anchor: '#segment-wa-dict', title: '彻底切断 SMS→WA 复制、恢复 ES 同步与动态分群字典修复',
+        logic: '对齐 PRD 3.2.3：合码前删除老分支 ContactService 中把 sms_subscribe_status 复制给 WA 的逻辑并清洗 test2 脏数据；Shopify 店铺接原生 whatsAppMarketingConsent 双向同步；恢复 cartsee_contact ES 索引 whatsapp_subscribe_status 同步并补齐「用户群」下拉三选项字典（已订阅/未订阅/取消订阅）；STOP 入站退订(2)具备最高优先级。' },
+      { id: 18, page: 'wa-bill-setting', anchor: '#bill-real-table', title: '设置 → 对账管理（BillSetting 真实 7 列）与 delivered 幂等双模式计费',
+        logic: '1:1 基于现役 account/BillSetting/index.tsx（7 列：账单编号、账单周期、业务、币种、账单状态、更新时间、操作）：① 仅收到 delivered/read 按 charged CAS(0->1) 幂等计费 1 次，跨月回执严格按 charged_time 归账；② 预充值店扣 t_company_account，KA 月结店在 t_company_entity 新增 whatsapp_currency_type、次月 6 日 0 点（北京时间）自动出账并在「业务」列展示 WhatsApp，国家×分类明细走现役「导出对账单（邮件 Excel）」及 Invoice PDF。' }
     ];
 
     // =========================================================================
@@ -485,23 +491,28 @@
       campRepTab: 'information',
 
       // Flow 画布与抽屉：'normal' | 'mismatch'
-      flowMode: 'normal'
+      flowMode: 'normal',
+
+      // 订阅工具弹窗编辑器：订阅渠道多选状态
+      popupSubSms: true,
+      popupSubWa: true,
+      popupConsentCheckbox: true
     };
 
     // 1:1 真实左侧 12 项菜单（完全对照 final_step_99.png）
     const REAL_MENUS = [
-      { id: 'home',            label: '首页',     route: 'wa-settings',     fakeOnly: true, icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1v-9.5z"/><path d="M9 14h6"/>' },
-      { id: 'campaign',        label: '营销活动', route: 'campaign-create', match: ['campaign-create', 'campaign-report'], icon: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>' },
-      { id: 'flow',            label: '营销流程', route: 'wa-flow',         match: ['wa-flow'], pill: '! 2', pillCls: 'bg-[#FFF3D6] text-[#F59A23] font-semibold', icon: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><path d="M12 8v4l2.5 2.5"/>' },
-      { id: 'subtool',         label: '订阅工具', route: 'wa-consent-bill', match: ['wa-consent-bill'], pill: 'NEW', pillCls: 'bg-[#FFE8EC] text-[#F53F3F]', icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/>' },
-      { id: 'segment',         label: '用户群',   route: 'wa-consent-bill', fakeOnly: true, icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5"/><path d="M16 11a3 3 0 100-5.5M18 19c0-2.2-1.5-4-3.5-4.8"/>' },
-      { id: 'contact',         label: '用户管理', route: 'wa-consent-bill', fakeOnly: true, icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5"/><path d="M16 8h5M16 12h5M16 16h3"/>' },
-      { id: 'coupon',          label: '折扣管理', route: 'wa-settings',     fakeOnly: true, icon: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01"/>' },
-      { id: 'mailtpl',         label: '邮件模板', route: 'wa-tpl-list',     fakeOnly: true, icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' },
-      { id: 'watpl',           label: 'WA模板',   route: 'wa-tpl-list',     match: ['wa-tpl-list', 'wa-tpl-editor'], icon: '<path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>' },
-      { id: 'social',          label: '社媒获客', route: 'wa-settings',     fakeOnly: true, pill: 'Beta', pillCls: 'bg-[#E6FFF2] text-[#00B42A]', icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r="0.8"/>' },
-      { id: 'account',         label: '设置',     route: 'wa-settings',     match: ['wa-settings'], pill: 'NEW', pillCls: 'bg-[#FFE8EC] text-[#F53F3F]', icon: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3z"/><circle cx="12" cy="12" r="2.8"/>' },
-      { id: 'dataaccess',      label: '数据接入', route: 'wa-consent-bill', fakeOnly: true, icon: '<path d="M14 4h5a1 1 0 011 1v14a1 1 0 01-1 1h-5M10 16l4-4-4-4M14 12H4"/>' }
+      { id: 'home',            label: '首页',     route: 'wa-settings',       fakeOnly: true, icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1v-9.5z"/><path d="M9 14h6"/>' },
+      { id: 'campaign',        label: '营销活动', route: 'campaign-create',   match: ['campaign-create', 'campaign-report'], icon: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>' },
+      { id: 'flow',            label: '营销流程', route: 'wa-flow',           match: ['wa-flow'], pill: '! 2', pillCls: 'bg-[#FFF3D6] text-[#F59A23] font-semibold', icon: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><path d="M12 8v4l2.5 2.5"/>' },
+      { id: 'subtool',         label: '订阅工具', route: 'wa-popup-editor',   match: ['wa-popup-editor'], pill: 'NEW', pillCls: 'bg-[#FFE8EC] text-[#F53F3F]', icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/>' },
+      { id: 'segment',         label: '用户群',   route: 'wa-segment-upload', match: ['wa-segment-upload'], icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5"/><path d="M16 11a3 3 0 100-5.5M18 19c0-2.2-1.5-4-3.5-4.8"/>' },
+      { id: 'contact',         label: '用户管理', route: 'wa-segment-upload', fakeOnly: true, icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5.5 6-5.5s6 2.5 6 5.5"/><path d="M16 8h5M16 12h5M16 16h3"/>' },
+      { id: 'coupon',          label: '折扣管理', route: 'wa-settings',       fakeOnly: true, icon: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01"/>' },
+      { id: 'mailtpl',         label: '邮件模板', route: 'wa-tpl-list',       fakeOnly: true, icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' },
+      { id: 'watpl',           label: 'WA模板',   route: 'wa-tpl-list',       match: ['wa-tpl-list', 'wa-tpl-editor'], icon: '<path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>' },
+      { id: 'social',          label: '社媒获客', route: 'wa-settings',       fakeOnly: true, pill: 'Beta', pillCls: 'bg-[#E6FFF2] text-[#00B42A]', icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r="0.8"/>' },
+      { id: 'account',         label: '设置',     route: 'wa-settings',       match: ['wa-settings', 'wa-bill-setting'], pill: 'NEW', pillCls: 'bg-[#FFE8EC] text-[#F53F3F]', icon: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3z"/><circle cx="12" cy="12" r="2.8"/>' },
+      { id: 'dataaccess',      label: '数据接入', route: 'wa-segment-upload', fakeOnly: true, icon: '<path d="M14 4h5a1 1 0 011 1v14a1 1 0 01-1 1h-5M10 16l4-4-4-4M14 12H4"/>' }
     ];
 
     function renderSidebar() {
@@ -531,12 +542,25 @@
         }
       }
 
-      // 全屏编辑器模式下隐藏左侧栏还原 WhatsAppEditor 全屏覆盖层（或保留顶部通栏便于导航）
+      // 全屏编辑器模式下隐藏左侧栏还原 WhatsAppEditor 全屏覆盖层；弹窗编辑器下自动收起为图标窄栏（还原 wheel_of_fortune）
       const isFullEditor = state.route === 'wa-tpl-editor';
-      document.getElementById('left-sidebar').style.display = isFullEditor ? 'none' : 'flex';
+      const isPopupEditor = state.route === 'wa-popup-editor';
+      const sb = document.getElementById('left-sidebar');
+      sb.style.display = isFullEditor ? 'none' : 'flex';
+      sb.style.width = isPopupEditor ? '52px' : '216px';
+      if (isPopupEditor) {
+        menuEl.innerHTML = REAL_MENUS.map(m => {
+          const isActive = m.match && m.match.includes(state.route);
+          return `
+            <div onclick="navigateTo('${m.route}')" title="${m.label}" class="h-[40px] w-[36px] mx-auto rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${isActive ? 'bg-[#EEECFF] text-[#513EFF]' : 'text-[#42414A] hover:bg-[#F7F8FA]'}">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${isActive ? '#513EFF' : '#51505A'}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${m.icon}</svg>
+            </div>
+          `;
+        }).join('');
+      }
       document.getElementById('global-navbar').style.display = isFullEditor ? 'none' : 'flex';
-      document.getElementById('main-scroll').className = isFullEditor ? 'flex-1 overflow-y-auto p-0 bg-white' : 'flex-1 overflow-y-auto p-6';
-      document.getElementById('page-root').className = isFullEditor ? 'w-full' : 'max-w-[1320px] mx-auto pb-14';
+      document.getElementById('main-scroll').className = isFullEditor ? 'flex-1 overflow-y-auto p-0 bg-white' : (isPopupEditor ? 'flex-1 overflow-y-auto p-0 bg-[#F5F6FA]' : 'flex-1 overflow-y-auto p-6');
+      document.getElementById('page-root').className = (isFullEditor || isPopupEditor) ? 'w-full' : 'max-w-[1320px] mx-auto pb-14';
     }
 
     function setBillingMode(m) {
@@ -575,7 +599,7 @@
             <div class="flex items-center border-b border-[#ECECF2] px-6 overflow-x-auto">
               ${tabs.map(t => {
                 const on = t === 'WhatsApp设置';
-                const go = t === '对账管理' ? `onclick="navigateTo('wa-consent-bill')"` : '';
+                const go = t === '对账管理' ? `onclick="navigateTo('wa-bill-setting')"` : '';
                 return `<div ${go} class="px-4 py-3.5 text-[14px] cursor-pointer whitespace-nowrap relative ${on ? 'text-[#513EFF] font-medium' : 'text-[#4E5969] hover:text-[#21202A]'}">
                   ${t}
                   ${on ? '<span class="absolute bottom-0 left-4 right-4 h-[2px] bg-[#513EFF]"></span>' : ''}
@@ -1671,128 +1695,468 @@
       `;
     }
 
-    // ----------------- 页面 8：订阅采集/导入/分群下拉修复 & 设置→对账管理（t_bill 月结 WhatsApp 账单） -----------------
-    function renderWaConsentBill() {
+    // ----------------- 页面 8：订阅工具弹窗编辑器（1:1 还原 wheel_of_fortune 表单步骤2 → Phone Number） -----------------
+    function renderWaPopupEditor() {
+      const both = state.popupSubSms && state.popupSubWa;
+      const onlyWa = !state.popupSubSms && state.popupSubWa;
+      const consentText = both
+        ? 'I would like to receive marketing text messages and WhatsApp messages at the number provided. Message frequency varies. Consent is not a condition of purchase. Reply HELP for help, STOP to unsubscribe. Message and data rates may apply. Check our privacy policy'
+        : onlyWa
+          ? 'I would like to receive WhatsApp marketing messages and updates at the number provided. Consent is not a condition of purchase. Reply STOP to unsubscribe at any time. Check our privacy policy'
+          : 'I would like to receive marketing text messages at the number provided. Message frequency varies. Consent is not a condition of purchase. Reply HELP for help, STOP to unsubscribe. Message and data rates may apply. Check our privacy policy';
+
       return `
-        <div class="space-y-5">
-          <!-- 上半部：订阅工具 + 用户导入 + 用户群下拉修复（全部采用现役 Arco Design 卡片样式） -->
-          <div id="consent-fix-card" class="arco-card p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-[#F2F3F5] pb-3">
-              <div>
-                <h2 class="text-[16px] font-semibold text-[#21202A]">存量与增量 WhatsApp 订阅同步（彻底切断短信状态覆盖 WA）</h2>
-                <div class="text-[12.5px] text-[#7C7B85] mt-0.5">Shopify 店铺自动双向同步官方 <code class="bg-[#F2F3F5] px-1 rounded">whatsAppMarketingConsent</code>；Shopline / Shoplazza 店铺默认初始化为未订阅(0)，走以下合规入口。</div>
-              </div>
-              <span class="px-2.5 py-1 rounded bg-[#FFF4F5] text-[#F53F3F] text-[12px] font-medium">STOP 退订(2)最高优先级，日常同步不可覆盖</span>
+        <div class="flex min-h-[780px] bg-[#F5F6FA]">
+          <!-- 左侧：编辑器主工作区（顶部 Tab + 步骤条 + 居中弹窗实时预览画布） -->
+          <div class="flex-1 flex flex-col min-w-0">
+            <!-- 编辑器三级导航 Tab（完全对齐现役 wheel_of_fortune） -->
+            <div class="h-[46px] bg-white border-b border-[#EFEFF4] px-6 flex items-center gap-8 shrink-0">
+              <div class="h-full flex items-center text-[14px] font-medium text-[#513EFF] border-b-2 border-[#513EFF] cursor-pointer">样式设置</div>
+              <div class="h-full flex items-center text-[14px] text-[#4E5969] hover:text-[#21202A] cursor-pointer">展示规则</div>
+              <div class="h-full flex items-center text-[14px] text-[#4E5969] hover:text-[#21202A] cursor-pointer">弹窗设置</div>
+              <span class="ml-auto text-[12px] text-[#86909C]">草稿 · 幸运翻牌获客弹窗</span>
             </div>
 
-            <div class="grid grid-cols-3 gap-4">
-              <div class="border border-[#E5E6EB] rounded-[6px] p-4 space-y-2.5">
-                <div class="font-medium text-[#21202A]">1. 订阅工具（表单手机号组件）</div>
-                <label class="flex items-start gap-2 text-[13px] text-[#4E5969] pt-1">
-                  <input type="checkbox" checked class="mt-1 accent-[#513EFF]" />
-                  <span>同时采集 <strong>WhatsApp 订阅同意</strong>（买家勾选提交后置为 <code class="bg-[#F2F3F5] px-1 rounded">已订阅(1)</code>）</span>
-                </label>
-                <div class="p-2.5 rounded bg-[#F7F8FA] text-[12px] text-[#7C7B85]">
-                  弹窗勾选文案示例：<br/>☑ Subscribe to receive WhatsApp updates &amp; offers
-                </div>
+            <!-- 表单步骤工具栏 + 桌面/移动切换 -->
+            <div class="mx-5 mt-4 bg-white border border-[#EFEFF4] rounded-[6px] px-4 py-2.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 flex-wrap text-[13px]">
+                <span class="px-3.5 py-1.5 rounded border border-[#E5E6EB] text-[#4E5969] bg-white">翻牌</span>
+                <span class="text-[#C9CDD4]">›</span>
+                <span class="px-3 py-1.5 rounded border border-[#E5E6EB] text-[#4E5969] bg-white flex items-center gap-2">表单步骤1 <span class="text-[#C9CDD4] text-[12px]">🗑</span></span>
+                <span class="text-[#C9CDD4]">›</span>
+                <span class="px-3 py-1.5 rounded border border-[#513EFF] text-[#513EFF] bg-[#F7F6FF] font-medium flex items-center gap-2">表单步骤2 <span class="text-[#513EFF]/70 text-[12px]">🗑</span></span>
+                <span class="text-[#C9CDD4]">›</span>
+                <span class="px-3.5 py-1.5 rounded border border-[#E5E6EB] text-[#4E5969] bg-white">结束</span>
+                <span class="text-[#C9CDD4]">›</span>
+                <span class="px-3.5 py-1.5 rounded border border-[#E5E6EB] text-[#4E5969] bg-white">收起</span>
+                <button class="ml-1 h-[32px] px-3.5 rounded bg-[#513EFF] text-white text-[13px] font-medium">+ 添加</button>
               </div>
-
-              <div class="border border-[#E5E6EB] rounded-[6px] p-4 space-y-2.5">
-                <div class="font-medium text-[#21202A]">2. 用户管理 → 导入用户（CSV 字段映射）</div>
-                <div class="flex items-center justify-between text-[13px] bg-[#F7F8FA] px-3 py-2 rounded">
-                  <span>CSV 列：wa_subscribe</span>
-                  <span class="text-[#513EFF] font-medium">→ WhatsApp订阅状态</span>
-                </div>
-                <label class="flex items-start gap-2 text-[12px] text-[#7C7B85]">
-                  <input type="checkbox" checked class="mt-0.5 accent-[#513EFF]" />
-                  <span>确认导入联系人已取得明确 WhatsApp 授权（不覆盖已退订用户）</span>
-                </label>
+              <div class="flex items-center border border-[#E5E6EB] rounded overflow-hidden shrink-0">
+                <button class="w-9 h-8 bg-[#513EFF] text-white grid place-items-center" title="桌面端预览">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                </button>
+                <button class="w-9 h-8 bg-white text-[#86909C] grid place-items-center" title="移动端预览">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="18" r="1"/></svg>
+                </button>
               </div>
+            </div>
 
-              <div class="border border-[#E5E6EB] rounded-[6px] p-4 space-y-2.5">
-                <div class="font-medium text-[#21202A]">3. 用户群 → 属性筛选字典补齐（修复 test2 空下拉）</div>
-                <div class="flex items-center gap-2">
-                  <select class="arco-select text-[12.5px] flex-1"><option>WhatsApp订阅状态</option></select>
-                  <select class="arco-select text-[12.5px] w-[74px]"><option>等于</option></select>
-                  <select class="arco-select arco-input-white border-[#513EFF] text-[#513EFF] text-[12.5px] w-[108px]">
-                    <option>已订阅</option>
-                    <option>未订阅</option>
-                    <option>取消订阅</option>
-                  </select>
+            <!-- 居中实时弹窗预览画布（1:1 复刻现役 test3 弹窗卡片视觉） -->
+            <div class="flex-1 p-8 flex items-start justify-center">
+              <div class="w-[368px] rounded-[16px] bg-[#FFFDFA] border border-[#EFEAE4] shadow-[0_14px_38px_rgba(33,32,42,0.12)] px-6 pt-5 pb-6 relative mt-4">
+                <button class="absolute top-3 right-3.5 text-[#B5AFA8] hover:text-[#4E5969] text-[16px]">×</button>
+                <!-- 彩纸装饰 + YOUR LOGO -->
+                <div class="text-center relative py-2">
+                  <span class="absolute left-6 top-1 text-[11px] text-[#E8B14A] rotate-12">▬</span>
+                  <span class="absolute right-8 top-0 text-[10px] text-[#D15A47] -rotate-12">▬</span>
+                  <span class="absolute left-2 top-6 text-[10px] text-[#D15A47] -rotate-45">▬</span>
+                  <span class="absolute right-3 top-5 text-[11px] text-[#E8B14A] rotate-45">▬</span>
+                  <div class="text-[14px] tracking-[0.14em] font-semibold text-[#5E4A47]">YOUR LOGO</div>
                 </div>
-                <div class="text-[12px] text-[#86909C]">同步恢复 ES <code class="bg-[#F2F3F5] px-1 rounded">cartsee_contact</code> 字段映射</div>
+
+                <div class="text-center mt-1">
+                  <div class="text-[28px] leading-tight font-bold italic text-[#811129]" style="font-family: Georgia, serif;">Finish Signing Up</div>
+                  <div class="text-[13.5px] text-[#493538] mt-1.5">
+                    ${onlyWa ? 'For WhatsApp updates to activate discount' : (both ? 'For SMS & WhatsApp alerts to activate discount' : 'For texts to activate discount')}
+                  </div>
+                </div>
+
+                <!-- 手机号输入行：区号 + 输入框 -->
+                <div class="mt-4 flex items-center gap-2">
+                  <div class="w-[92px] h-[36px] rounded-[4px] border border-[#DED9D3] bg-white px-2.5 flex items-center justify-between text-[13px] text-[#21202A]">
+                    <span>🇺🇸 +1</span>
+                    <span class="text-[#86909C] text-[10px]">⌄</span>
+                  </div>
+                  <input type="text" readonly placeholder="Phone Number" class="flex-1 h-[36px] rounded-[4px] border border-[#DED9D3] bg-white px-3 text-[13px] text-[#4E5969]" />
+                </div>
+
+                <!-- 合规隐私政策与订阅同意框（随右侧勾选实时联动） -->
+                <div class="mt-2.5 p-2.5 rounded-[4px] bg-[#4D4C4A]/[0.05] text-[11px] leading-[1.5] text-[#847B74] flex items-start gap-2">
+                  ${state.popupConsentCheckbox ? '<input type="checkbox" checked class="mt-0.5 accent-[#882336] shrink-0" />' : ''}
+                  <div>
+                    ${consentText.replace('privacy policy', '<span class="underline text-[#5E4A47] cursor-pointer">privacy policy</span>')}
+                  </div>
+                </div>
+
+                <button class="w-full h-[38px] mt-3.5 rounded-[4px] bg-[#882336] text-white text-[12.5px] font-semibold tracking-wide">GET DISCOUNT</button>
+
+                <!-- 模拟提交落库结果提示条（方便研发/测试评审核对落库逻辑） -->
+                <div class="mt-4 pt-3 border-t border-dashed border-[#E5E0DA] text-[11.5px] text-[#4E5969] space-y-1">
+                  <div class="font-medium text-[#21202A]">买家提交后写入 <code class="bg-[#F2F3F5] px-1 rounded">t_contact</code> 字段预览：</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span class="px-2 py-0.5 rounded ${state.popupSubSms ? 'bg-[#EEECFF] text-[#513EFF]' : 'bg-[#F2F3F5] text-[#86909C]'}">sms_subscribe_status: ${state.popupSubSms ? '1 (已订阅)' : '不修改'}</span>
+                    <span class="px-2 py-0.5 rounded ${state.popupSubWa ? 'bg-[#E7FBF0] text-[#009A29] font-medium' : 'bg-[#F2F3F5] text-[#86909C]'}">whats_app_subscribe_status: ${state.popupSubWa ? '1 (已订阅) + 事件144' : '不修改'}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- 下半部：设置 → 对账管理 / ACMS 账单管理（新增 WhatsApp 账单类型，还原 BillSetting 表格风格） -->
-          <div id="bill-tbill-card" class="arco-card p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-[#F2F3F5] pb-3">
+          <!-- 右侧：Phone Number 组件配置面板（1:1 还原 final_step_165.png 右侧抽屉） -->
+          <div class="w-[336px] bg-white border-l border-[#EFEFF4] flex flex-col shrink-0">
+            <div class="px-5 py-3.5 border-b border-[#EFEFF4] flex items-center justify-between">
+              <div class="text-[15px] font-semibold text-[#21202A]">Phone Number</div>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-[#F2F3F5] text-[#7C7B85]">收集用户表单 · 编辑</span>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-[13px]">
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-[16px] font-semibold text-[#21202A]">对账管理 / ACMS 月结账单（t_bill 新增 WhatsApp 业务类型）</h2>
-                  <span class="px-2 py-0.5 rounded bg-[#EEECFF] text-[#513EFF] text-[11.5px] font-medium">仅按 delivered 送达幂等计费</span>
-                </div>
-                <div class="text-[12.5px] text-[#7C7B85] mt-0.5">兼容双收费模式：预充值店铺扣减 <code class="bg-[#F2F3F5] px-1 rounded">t_company_account.remaining_balance</code>；月结 KA 客户（澳维、依卡瑞等）按月自动生成 WhatsApp 独立账单。</div>
+                <div class="text-[#4E5969] mb-1.5">用户属性</div>
+                <select disabled class="arco-select w-full opacity-70 cursor-not-allowed"><option>Phone Number</option></select>
               </div>
-              <div class="flex items-center gap-2.5">
-                <select class="arco-select w-[140px]"><option>2026年12月</option></select>
-                <select class="arco-select w-[170px]"><option>全部类型 (邮件/短信/WA)</option><option>WhatsApp 账单</option></select>
+
+              <!-- 本期核心新增：订阅渠道多选（短信 / WhatsApp） -->
+              <div id="popup-wa-channel" class="p-3.5 rounded-[6px] border-2 border-[#513EFF]/45 bg-[#F8F7FF] space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-[#21202A]">订阅渠道 <span class="text-[#F53F3F]">*</span></span>
+                  <span class="px-1.5 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] text-[10.5px] font-semibold">一期新增</span>
+                </div>
+                <div class="flex items-center gap-5 pt-0.5">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-[#21202A]">
+                    <input type="checkbox" ${state.popupSubSms ? 'checked' : ''} onchange="if(!this.checked && !state.popupSubWa){this.checked=true;return;} state.popupSubSms=this.checked; renderAll()" class="accent-[#513EFF]" />
+                    <span>短信 (SMS)</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer text-[#21202A] font-medium">
+                    <input type="checkbox" ${state.popupSubWa ? 'checked' : ''} onchange="if(!this.checked && !state.popupSubSms){this.checked=true;return;} state.popupSubWa=this.checked; renderAll()" class="accent-[#513EFF]" />
+                    <span>WhatsApp</span>
+                  </label>
+                </div>
+                <div class="text-[11.5px] text-[#4E5969] leading-relaxed">
+                  至少勾选 1 项（历史弹窗默认仅勾选短信）。勾选 WhatsApp 后提交写入 <code class="bg-white px-1 rounded">whats_app_subscribe_status=1</code>，且下方隐私政策须包含 WhatsApp 接收授权声明。
+                </div>
+              </div>
+
+              <div>
+                <div class="text-[#4E5969] mb-1.5">采集方式</div>
+                <div class="flex items-center gap-6">
+                  <label class="flex items-center gap-1.5 text-[#21202A]">
+                    <input type="radio" name="popup_collect" checked class="accent-[#513EFF]" />
+                    <span>传统采集</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 ${state.popupSubWa ? 'text-[#C9CDD4] cursor-not-allowed' : 'text-[#4E5969]'}">
+                    <input type="radio" name="popup_collect" ${state.popupSubWa ? 'disabled' : ''} class="accent-[#513EFF]" />
+                    <span>快捷采集</span>
+                  </label>
+                </div>
+                ${state.popupSubWa ? '<div class="text-[11px] text-[#B26A00] mt-1">勾选 WhatsApp 订阅时仅支持传统采集（不支持短信快捷发码）</div>' : ''}
+              </div>
+
+              <div>
+                <div class="text-[#4E5969] mb-1.5">默认区号</div>
+                <select class="arco-select arco-input-white w-[112px]"><option>🇺🇸 +1</option><option>🇬🇧 +44</option><option>🇦🇺 +61</option></select>
+              </div>
+
+              <div>
+                <div class="text-[#4E5969] mb-1.5">输入框提示</div>
+                <div class="relative">
+                  <input type="text" value="Phone Number" class="arco-input arco-input-white w-full pr-12" />
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#86909C]">12/30</span>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-[#21202A]">
+                <input type="checkbox" checked class="accent-[#513EFF]" />
+                <span>必选</span>
+              </label>
+
+              <div>
+                <div class="text-[#4E5969] mb-1.5">必填信息提示</div>
+                <input type="text" value="Enter Mobile Number" class="arco-input arco-input-white w-full" />
+              </div>
+
+              <div>
+                <div class="text-[#4E5969] mb-1.5">错误信息提示</div>
+                <input type="text" value="Invalid phone number" class="arco-input arco-input-white w-full" />
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <div>
+                  <div class="text-[#21202A]">限制已订阅用户提交</div>
+                  <div class="text-[11px] text-[#86909C]">按上方所选订阅渠道联动判重</div>
+                </div>
+                <button class="arco-switch"></button>
+              </div>
+
+              <div class="pt-2 border-t border-[#F2F3F5] space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-[#21202A]">隐私政策</span>
+                  <label class="flex items-center gap-1.5 text-[12px] text-[#4E5969] cursor-pointer">
+                    <input type="checkbox" ${state.popupConsentCheckbox ? 'checked' : ''} onchange="state.popupConsentCheckbox=this.checked; renderAll()" class="accent-[#513EFF]" />
+                    <span>隐私政策勾选框</span>
+                  </label>
+                </div>
+                <div>
+                  <div class="text-[#4E5969] mb-1">政策文本</div>
+                  <textarea rows="4" class="arco-input arco-input-white w-full h-auto py-2 text-[12px] leading-relaxed">${consentText}</textarea>
+                </div>
+                <div class="flex items-center justify-between text-[12px]">
+                  <span class="text-[#4E5969]">隐私政策外链</span>
+                  <span class="text-[#513EFF] cursor-pointer">+ 添加外链</span>
+                </div>
               </div>
             </div>
 
-            <table class="w-full arco-table border border-[#EFEFF4] tabular-nums">
-              <thead>
-                <tr>
-                  <th>账单月份</th>
-                  <th>客户主体 (entity_id)</th>
-                  <th>账单类型 (BillBizType)</th>
-                  <th>成功送达计费条数</th>
-                  <th>结算币种</th>
-                  <th>账单金额</th>
-                  <th>账单状态</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr style="background:#FCFCFF;">
-                  <td>2026-12</td>
-                  <td class="font-medium">澳维 (entity_id: 11 · 41店)</td>
-                  <td><span class="px-2 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] text-[12px] font-medium">WhatsApp · NEW</span></td>
-                  <td>142,850 条 (营销 64,000 / 交易 78,850)</td>
-                  <td>USD</td>
-                  <td class="font-semibold">$5,128.40</td>
-                  <td>待核对</td>
-                  <td class="space-x-3 text-[#513EFF] text-[13px]">
-                    <span class="cursor-pointer">下载国家×分类明细(Excel)</span>
-                    <span class="cursor-pointer">导出 Invoice</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td>2026-12</td>
-                  <td>澳维 (entity_id: 11 · 41店)</td>
-                  <td>短信 (SMS)</td>
-                  <td>1,104,200 条</td>
-                  <td>USD</td>
-                  <td>$13,244.78</td>
-                  <td>已出账</td>
-                  <td class="space-x-3 text-[#513EFF] text-[13px]"><span class="cursor-pointer">下载明细</span><span class="cursor-pointer">导出 Invoice</span></td>
-                </tr>
-                <tr style="background:#FCFCFF;">
-                  <td>2026-12</td>
-                  <td class="font-medium">依卡瑞 (entity_id: 44 · 43店)</td>
-                  <td><span class="px-2 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] text-[12px] font-medium">WhatsApp · NEW</span></td>
-                  <td>58,400 条 (营销 26,000 / 交易 32,400)</td>
-                  <td>CNY</td>
-                  <td class="font-semibold">¥15,640.20</td>
-                  <td>待核对</td>
-                  <td class="space-x-3 text-[#513EFF] text-[13px]">
-                    <span class="cursor-pointer">下载国家×分类明细(Excel)</span>
-                    <span class="cursor-pointer">导出 Invoice</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="px-5 py-3 border-t border-[#EFEFF4] flex items-center justify-end gap-2.5 bg-white">
+              <button class="arco-btn-secondary w-[86px]">取消</button>
+              <button class="arco-btn-primary w-[86px]">保存</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 9：用户群 → 上传用户群（.xlsx 新增 WA 订阅列）& 动态分群字典修复 -----------------
+    function renderWaSegmentUpload() {
+      return `
+        <div class="space-y-5">
+          <!-- 顶部面包屑与操作按钮（1:1 还原 /user/groupingUpload） -->
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-[14px]">
+              <span class="text-[#7C7B85]">用户群</span>
+              <span class="text-[#C9CDD4]">&gt;</span>
+              <span class="text-[#21202A] font-semibold">创建用户群（静态类型 · Excel 批量上传）</span>
+            </div>
+            <button class="arco-btn-primary">+ 导入用户</button>
+          </div>
+
+          <!-- 上半部：静态用户群上传主卡片（1:1 还原 user/groupingUpload/index.tsx） -->
+          <div id="upload-wa-col" class="arco-card p-6 space-y-5">
+            <div class="flex items-center gap-4">
+              <label class="text-[13.5px] text-[#21202A] w-[100px] shrink-0"><span class="text-[#F53F3F]">*</span> 用户群名称</label>
+              <input type="text" value="澳维_非美市场_WA已订阅存量名单_202612" class="arco-input arco-input-white w-[420px]" />
+              <span class="text-[12px] text-[#513EFF] cursor-pointer ml-2">⬇ 下载最新 .xlsx 模板（新增 WhatsApp 订阅列）</span>
+            </div>
+
+            <!-- 合规确认弹窗内容提示条 + Excel 新增列规范 -->
+            <div class="grid grid-cols-12 gap-4">
+              <div class="col-span-7 p-3.5 rounded-[6px] bg-[#F7F6FF] border border-[#DDD8FF] text-[12.5px] text-[#4E5969] space-y-1.5">
+                <div class="font-semibold text-[#21202A]">Excel 模板（<code class="bg-white px-1 rounded">ContactExcel.xlsx</code>）新增 2 列（接在原短信订阅列后）：</div>
+                <div class="flex flex-wrap gap-2 pt-0.5">
+                  <span class="px-2 py-0.5 rounded bg-white border border-[#513EFF]/40 text-[#513EFF] font-medium">第 12 列：WhatsApp订阅状态（已订阅 / 未订阅 / 取消订阅）</span>
+                  <span class="px-2 py-0.5 rounded bg-white border border-[#513EFF]/40 text-[#513EFF] font-medium">第 13 列：WhatsApp订阅/退订时间（GMT+8）</span>
+                </div>
+                <div class="text-[11.5px] text-[#7C7B85]">为空默认不修改已有 WA 状态（新联系人默认 0=未订阅）；本地已为 <strong class="text-[#F53F3F]">2（已退订）</strong> 的用户默认严禁被 Excel 覆盖回 1。</div>
+              </div>
+              <div class="col-span-5 p-3.5 rounded-[6px] bg-[#FFF9EB] border border-[#FFE1A8] text-[12px] text-[#7A4F01] space-y-1">
+                <div class="font-semibold text-[#21202A]">复用现役「导入联系人」合规确认弹窗（升级文案）：</div>
+                <div>“为了帮助您遵守反垃圾营销与 Meta 合规政策，请确保您已完整保留客户<strong>短信 / WhatsApp 订阅授权</strong>的内部记录，详情可查看《短信与 WhatsApp 合规说明》。”</div>
+                <div class="text-[#513EFF] font-medium pt-0.5">[确定（我已保存用户订阅记录）]</div>
+              </div>
+            </div>
+
+            <!-- 用户列表（1:1 现役 12 列 + 新增 WhatsApp订阅状态 列） -->
+            <div>
+              <div class="text-[14px] font-semibold text-[#21202A] mb-2.5">用户列表</div>
+              <div class="overflow-x-auto border border-[#EFEFF4] rounded-[6px]">
+                <table class="w-full arco-table whitespace-nowrap text-[12.5px]">
+                  <thead>
+                    <tr>
+                      <th>邮箱</th>
+                      <th>电话</th>
+                      <th>姓</th>
+                      <th>名</th>
+                      <th>国家</th>
+                      <th>邮件订阅状态</th>
+                      <th>短信订阅状态</th>
+                      <th style="background:#F3F1FF; color:#513EFF;">WhatsApp订阅状态 · NEW</th>
+                      <th>首次活跃(GMT-05:00)</th>
+                      <th>最后活跃(GMT-05:00)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>emma.brown@example.co.uk</td>
+                      <td>+44 7700 900123</td>
+                      <td>Brown</td>
+                      <td>Emma</td>
+                      <td>GB</td>
+                      <td>已订阅</td>
+                      <td>已订阅</td>
+                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] font-medium">已订阅</span></td>
+                      <td>2026-10-12 09:15:20</td>
+                      <td>2026-12-28 14:22:08</td>
+                    </tr>
+                    <tr>
+                      <td>liam.wilson@example.com.au</td>
+                      <td>+61 412 345 678</td>
+                      <td>Wilson</td>
+                      <td>Liam</td>
+                      <td>AU</td>
+                      <td>未订阅</td>
+                      <td>已订阅</td>
+                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#F2F3F5] text-[#4E5969]">未订阅</span></td>
+                      <td>2026-11-03 18:40:11</td>
+                      <td>2026-12-27 20:10:04</td>
+                    </tr>
+                    <tr>
+                      <td>sofia.muller@example.de</td>
+                      <td>+49 151 23456789</td>
+                      <td>Muller</td>
+                      <td>Sofia</td>
+                      <td>DE</td>
+                      <td>已订阅</td>
+                      <td>已订阅</td>
+                      <td style="background:#FAF9FF;"><span class="px-2 py-0.5 rounded bg-[#FFF4F5] text-[#F53F3F] font-medium">取消订阅（STOP 保护）</span></td>
+                      <td>2026-09-21 11:02:45</td>
+                      <td>2026-12-29 08:30:19</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- 下半部：动态用户群属性筛选字典补齐 & 全渠道订阅隔离铁律 -->
+          <div id="segment-wa-dict" class="arco-card p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#F2F3F5] pb-3">
+              <div>
+                <h2 class="text-[15.5px] font-semibold text-[#21202A]">用户群（动态类型）属性筛选修复 & 全平台订阅隔离铁律</h2>
+                <div class="text-[12.5px] text-[#7C7B85] mt-0.5">修复 <code class="bg-[#F2F3F5] px-1 rounded">test2</code> 下拉「暂无数据」缺陷；恢复 ES <code class="bg-[#F2F3F5] px-1 rounded">cartsee_contact.whatsapp_subscribe_status</code> 同步；合码前删除老分支 SMS→WA 复制代码。</div>
+              </div>
+              <span class="px-2.5 py-1 rounded bg-[#FFF4F5] text-[#F53F3F] text-[12px] font-medium">STOP 退订(2)最高优先级，日常同步不可覆盖</span>
+            </div>
+
+            <div class="grid grid-cols-12 gap-4 items-center">
+              <div class="col-span-7 p-4 rounded-[6px] bg-[#F7F8FA] border border-[#E5E6EB] space-y-2.5">
+                <div class="text-[12.5px] font-medium text-[#4E5969]">用户属性筛选条件（动态分群圈选示例：非美市场 WA 已订阅人群）</div>
+                <div class="flex items-center gap-2.5">
+                  <select class="arco-select arco-input-white text-[13px] w-[190px]"><option>WhatsApp订阅状态</option></select>
+                  <select class="arco-select arco-input-white text-[13px] w-[90px]"><option>等于</option></select>
+                  <select class="arco-select arco-input-white border-[#513EFF] text-[#513EFF] font-medium text-[13px] w-[150px]">
+                    <option>已订阅 (1)</option>
+                    <option>未订阅 (0)</option>
+                    <option>取消订阅 (2)</option>
+                  </select>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2 py-0.5 rounded bg-[#EEECFF] text-[#513EFF] text-[11.5px] font-semibold">且</span>
+                  <select class="arco-select arco-input-white text-[13px] w-[160px]"><option>手机区号国家</option></select>
+                  <select class="arco-select arco-input-white text-[13px] w-[90px]"><option>不等于</option></select>
+                  <select class="arco-select arco-input-white text-[13px] w-[150px]"><option>US (美国 +1)</option></select>
+                </div>
+              </div>
+              <div class="col-span-5 space-y-2 text-[12.5px] text-[#4E5969]">
+                <div class="p-2.5 rounded bg-[#F7F8FA] border border-[#EFEFF4]"><strong>① Shopify 店铺</strong>：原生 GraphQL <code class="bg-white px-1 rounded">whatsAppMarketingConsent</code> 自动双向同步</div>
+                <div class="p-2.5 rounded bg-[#F7F8FA] border border-[#EFEFF4]"><strong>② Shopline / Shoplazza</strong>：新客默认 <code class="bg-white px-1 rounded">0(未订阅)</code>，走 <strong>弹窗 + Excel 上传 + OpenAPI</strong></div>
+                <div class="p-2.5 rounded bg-[#F7F8FA] border border-[#EFEFF4]"><strong>③ 入站 STOP / START</strong>：命中 STOP 将同店同号所有 <code class="bg-white px-1 rounded">contact_id</code> 置为 <code class="bg-white px-1 rounded">2</code></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ----------------- 页面 10：设置 → 对账管理（1:1 还原 BillSetting/index.tsx 真实 7 列） -----------------
+    function renderWaBillSetting() {
+      const tabs = ['邮件设置', '发件人域名验证', 'UTM设置', '品牌资产', '字体管理', '短信管理', '对账管理', '商品管理', '退订页面管理', 'WhatsApp设置'];
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h1 class="text-[20px] font-semibold text-[#21202A]">设置</h1>
+            <button class="arco-btn-primary">设置对账主体</button>
+          </div>
+
+          <div class="arco-card min-h-[680px]">
+            <!-- 1:1 现役设置页横向 Tabs（对齐 test3 实测） -->
+            <div class="flex items-center border-b border-[#ECECF2] px-6 overflow-x-auto">
+              ${tabs.map(t => {
+                const on = t === '对账管理';
+                const go = t === 'WhatsApp设置' ? `onclick="navigateTo('wa-settings')"` : '';
+                return `<div ${go} class="px-4 py-3.5 text-[14px] cursor-pointer whitespace-nowrap relative flex items-center gap-1 ${on ? 'text-[#513EFF] font-medium' : 'text-[#4E5969] hover:text-[#21202A]'}">
+                  <span>${t}</span>
+                  ${t === '退订页面管理' ? '<span class="px-1 py-0 rounded bg-[#FFE8EC] text-[#F53F3F] text-[10px] leading-4">上新</span>' : ''}
+                  ${on ? '<span class="absolute bottom-0 left-4 right-4 h-[2px] bg-[#513EFF]"></span>' : ''}
+                </div>`;
+              }).join('')}
+            </div>
+
+            <div class="p-6 space-y-5">
+              <!-- 1:1 还原现役浅紫色对账说明横幅 -->
+              <div class="rounded-[6px] bg-[#F5F4FF] border border-[#E6E3FF] px-4 py-3 flex items-start gap-2.5 text-[13px] text-[#4E5969] leading-[1.65]">
+                <span class="w-4 h-4 rounded-full bg-[#513EFF] text-white text-[11px] font-bold grid place-items-center shrink-0 mt-1">i</span>
+                <div>
+                  1. 账单周期以自然月维度进行对账，系统出账时间为<strong>次月 6 日 0 点（北京时间）</strong>更新上自然月对账数据（WhatsApp 账单严格按收到 <code class="bg-white px-1 rounded">delivered / read</code> 触发计费的时间归账，失败与 131049 均不计费）；<br/>
+                  2. 未到达系统出账时间时，提供手动刷新账单操作，所有计费店铺按各自时区进入新月份后，您可提前刷新主体上月账单。
+                </div>
+              </div>
+
+              <!-- 1:1 现役 BillSetting 真实 7 列表格（账单编号 / 账单周期 / 业务 / 币种 / 账单状态 / 更新时间 / 操作） -->
+              <div id="bill-real-table" class="border border-[#EFEFF4] rounded-[6px] overflow-hidden">
+                <table class="w-full arco-table tabular-nums">
+                  <thead>
+                    <tr>
+                      <th>账单编号</th>
+                      <th>账单周期</th>
+                      <th>业务</th>
+                      <th>币种</th>
+                      <th>账单状态</th>
+                      <th>更新时间</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="background:#FCFCFF;">
+                      <td class="font-medium text-[#21202A]">202612000188</td>
+                      <td>2026-12-01 - 2026-12-31</td>
+                      <td>
+                        <span class="inline-flex items-center gap-1.5 font-medium text-[#21202A]">
+                          WhatsApp
+                          <span class="px-1.5 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] text-[11px] font-medium">NEW</span>
+                        </span>
+                      </td>
+                      <td>USD</td>
+                      <td><span class="px-2 py-0.5 rounded bg-[#FFF7E8] text-[#FF7D00] text-[12px]">待确认</span></td>
+                      <td class="text-[#7C7B85]">2027-01-06 00:02:18</td>
+                      <td class="space-x-6 text-[#513EFF] text-[13px]">
+                        <span class="cursor-pointer hover:underline">导出对账单</span>
+                        <span class="cursor-pointer hover:underline">确认账单</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>202612000187</td>
+                      <td>2026-12-01 - 2026-12-31</td>
+                      <td>短信</td>
+                      <td>USD</td>
+                      <td><span class="px-2 py-0.5 rounded bg-[#E8FFEA] text-[#00B42A] text-[12px]">已确认</span></td>
+                      <td class="text-[#7C7B85]">2027-01-06 00:01:45</td>
+                      <td class="space-x-6 text-[#513EFF] text-[13px]">
+                        <span class="cursor-pointer hover:underline">导出对账单</span>
+                        <span class="cursor-pointer hover:underline">下载invoice</span>
+                      </td>
+                    </tr>
+                    <tr style="background:#FCFCFF;">
+                      <td class="font-medium text-[#21202A]">202611000142</td>
+                      <td>2026-11-01 - 2026-11-30</td>
+                      <td>
+                        <span class="inline-flex items-center gap-1.5 font-medium text-[#21202A]">
+                          WhatsApp
+                          <span class="px-1.5 py-0.5 rounded bg-[#E7FBF0] text-[#009A29] text-[11px] font-medium">NEW</span>
+                        </span>
+                      </td>
+                      <td>USD</td>
+                      <td><span class="px-2 py-0.5 rounded bg-[#E8FFEA] text-[#00B42A] text-[12px]">已确认</span></td>
+                      <td class="text-[#7C7B85]">2026-12-06 00:03:09</td>
+                      <td class="space-x-6 text-[#513EFF] text-[13px]">
+                        <span class="cursor-pointer hover:underline">导出对账单</span>
+                        <span class="cursor-pointer hover:underline">下载invoice</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- 导出对账单（Excel）与双模式计费补充说明（对应后端 t_bill & ACMS） -->
+              <div class="grid grid-cols-2 gap-4 pt-1">
+                <div class="p-4 rounded-[6px] bg-[#F7F8FA] border border-[#EFEFF4] text-[12.5px] text-[#4E5969] space-y-1.5">
+                  <div class="font-semibold text-[#21202A]">「导出对账单」邮件 Excel 明细新增维度（同 ACMS 后台）</div>
+                  <div>按 <strong>店铺 × 计费国家（libphonenumber 精确分 +1 US / CA）× 模板分类（Marketing / Utility）</strong> 拆行汇总成功送达（<code class="bg-white px-1 rounded">charged=1</code>）条数、结算单价与小计金额；确认账单后 10 分钟内自动生成 WhatsApp Invoice PDF。</div>
+                </div>
+                <div class="p-4 rounded-[6px] bg-[#F7F8FA] border border-[#EFEFF4] text-[12.5px] text-[#4E5969] space-y-1.5">
+                  <div class="font-semibold text-[#21202A]">双收费模式分流说明（预充值 vs KA 月结）</div>
+                  <div><strong>① 预充值店铺</strong>：送达时实时扣减 <code class="bg-white px-1 rounded">t_company_account.remaining_balance</code>，并在发前校验余额；<br/><strong>② KA 月结店铺（澳维/依卡瑞）</strong>：发前跳过余额拦截，按 <code class="bg-white px-1 rounded">t_company_entity.whatsapp_currency_type</code> 按月生成本页独立 WhatsApp 账单。</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -1973,7 +2337,9 @@
       else if (state.route === 'campaign-create') root.innerHTML = renderCampaignCreate();
       else if (state.route === 'campaign-report') root.innerHTML = renderCampaignReport();
       else if (state.route === 'wa-flow') root.innerHTML = renderWaFlow();
-      else if (state.route === 'wa-consent-bill') root.innerHTML = renderWaConsentBill();
+      else if (state.route === 'wa-popup-editor') root.innerHTML = renderWaPopupEditor();
+      else if (state.route === 'wa-segment-upload') root.innerHTML = renderWaSegmentUpload();
+      else if (state.route === 'wa-bill-setting') root.innerHTML = renderWaBillSetting();
       renderReviewControls();
     }
 
